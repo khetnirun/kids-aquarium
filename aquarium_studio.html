@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kids Aquarium Studio — ตู้ปลาวาดเองอัจฉริยะ</title>
+  <style>
+    :root {
+      --bg-deep: #061826;
+      --panel-bg: rgba(10, 32, 50, 0.86);
+      --panel-border: rgba(125, 211, 252, 0.25);
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --danger: #fb7185;
+      --text: #f0f9ff;
+      --muted: #94a3b8;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      touch-action: manipulation;
+    }
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #aquariumCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    /* Top HUD */
+    .hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 15;
+      pointer-events: none;
+    }
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      pointer-events: auto;
+    }
+    .pill, .btn {
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { background: rgba(18, 52, 79, 0.95); border-color: var(--accent); }
+    .btn:active { transform: scale(0.96); }
+    .btn.active { background: rgba(14, 116, 144, 0.85); border-color: #7dd3fc; box-shadow: 0 0 12px rgba(56,189,248,0.35); }
+    .btn.warn.active { background: rgba(180, 83, 9, 0.85); border-color: #fcd34d; }
+    .btn.danger.active { background: rgba(190, 18, 60, 0.85); border-color: #fda4af; }
+    .pill { cursor: default; font-size: 12px; }
+    select.mini-select {
+      background: rgba(8, 25, 40, 0.92);
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+    }
+
+    /* Bottom Dock */
+    .hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      align-items: center;
+      max-width: 96vw;
+      padding: 8px 12px;
+      border-radius: 22px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+    }
+
+    /* Live Mode exit button */
+    #exitLiveBtn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 40;
+      display: none;
+      background: rgba(6, 24, 38, 0.55);
+      color: rgba(240, 249, 255, 0.8);
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    body.live-mode .hud-top,
+    body.live-mode .hud-bottom { display: none !important; }
+    body.live-mode #exitLiveBtn { display: inline-flex; }
+
+    /* Modal Studio */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 12, 20, 0.82);
+      backdrop-filter: blur(6px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(980px, 98vw);
+      max-height: 94vh;
+      overflow-y: auto;
+      background: #091e30;
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding-bottom: 10px;
+    }
+    .modal-title { font-size: 18px; font-weight: 700; margin: 0; }
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 520px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+    .draw-box {
+      background: #04101a;
+      border: 1px solid rgba(125, 211, 252, 0.3);
+      border-radius: 14px;
+      padding: 10px;
+    }
+    #drawCanvas {
+      width: 100%;
+      max-width: 520px;
+      aspect-ratio: 520 / 320;
+      height: auto;
+      display: block;
+      background: #ffffff;
+      border-radius: 10px;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .tool-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .color-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .color-swatch.selected { border-color: #ffffff; transform: scale(1.15); }
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(12, 38, 60, 0.7);
+      border: 1px solid rgba(125, 211, 252, 0.2);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .field-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .field-row label { font-size: 13px; color: #bae6fd; font-weight: 600; }
+    input[type="text"], select.form-select {
+      background: #051624;
+      color: var(--text);
+      border: 1px solid rgba(125, 211, 252, 0.3);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    .part-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .part-card {
+      background: #061826;
+      border: 1px solid rgba(125, 211, 252, 0.2);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+    }
+    .part-preview {
+      width: 100%;
+      height: 68px;
+      display: block;
+      margin: 4px auto 6px;
+      background: #04101a;
+      border: 1px solid rgba(125, 211, 252, 0.16);
+      border-radius: 8px;
+    }
+    .part-card-title { font-size: 12px; font-weight: 700; color: #7dd3fc; margin-bottom: 4px; }
+    .part-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .part-name { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hint { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+    body.pseudo-fullscreen #app {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="aquariumCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <div class="hud-top">
+      <div class="hud-group">
+        <span class="pill" id="fishCountBadge">🐠 ปลาในตู้: 0 / 30</span>
+        <span class="pill" id="timeLightBadge">🕒 แสง: ตามเวลาจริง</span>
+      </div>
+      <div class="hud-group">
+        <button class="btn active" id="toggleNoCannibalBtn" title="เปิด/ปิด ห้ามปลาเลี้ยงกินกันเอง (ไม่กระทบอาหารลูกปลา)">
+          🛡️ ห้ามกินกันเอง: เปิด
+        </button>
+        <button class="btn active" id="togglePredatorBtn" title="เปิด/ปิด พฤติกรรมปลาสายนักล่า">
+          🦈 โหมดนักล่า: เปิด
+        </button>
+        <label class="pill" style="gap:6px;">
+          📈 โต/เกิดลูก:
+          <select class="mini-select" id="growthSpeedSelect" title="เลือกระดับความเร็วในการโตและเกิดลูก 1-10">
+            <option value="1" selected>Lv.1 (ช้าสุด ≥10คำ/ขั้น)</option>
+            <option value="2">Lv.2</option>
+            <option value="3">Lv.3</option>
+            <option value="4">Lv.4</option>
+            <option value="5">Lv.5</option>
+            <option value="6">Lv.6</option>
+            <option value="7">Lv.7</option>
+            <option value="8">Lv.8</option>
+            <option value="9">Lv.9</option>
+            <option value="10">Lv.10 (เร็วสุด)</option>
+          </select>
+        </label>
+        <label class="pill" style="gap:6px;">
+          💡 แสง:
+          <select class="mini-select" id="lightModeSelect">
+            <option value="auto" selected>ตามเวลาจริง</option>
+            <option value="morning">เช้าสดใส</option>
+            <option value="day">กลางวัน</option>
+            <option value="sunset">ยามเย็น</option>
+            <option value="night">กลางคืน</option>
+          </select>
+        </label>
+        <button class="btn" id="wakeLockBtn" title="ป้องกันหน้าจอดับ">☀️ กันจอดับ</button>
+        <button class="btn" id="fullscreenBtn" title="ขยายเต็มหน้าจอ / ออกจากเต็มจอ">⛶ เต็มจอ</button>
+        <button class="btn" id="liveModeBtn" title="ซ่อนปุ่มทั้งหมดเป็นตู้ปลาจริง">🖼️ ตู้ปลาจริง</button>
+      </div>
+    </div>
+
+    <button id="exitLiveBtn">✕ ออกจากโหมดตู้ปลาจริง</button>
+
+    <!-- Bottom Dock -->
+    <div class="hud-bottom">
+      <button class="btn" id="openStudioBtn">🎨 วาดปลาใหม่</button>
+      <button class="btn active" data-food="pellet">🍚 อาหารเม็ด</button>
+      <button class="btn" data-food="flakes">🌿 อาหารแผ่น</button>
+      <button class="btn" data-food="fry">🐟 ลูกปลาตัวเล็ก</button>
+      <button class="btn" id="decorModeBtn">🪸 แต่งตู้ปลา</button>
+      <button class="btn" id="clearFoodBtn">🧹 เก็บอาหาร</button>
+      <button class="btn" id="resetTankBtn">🔄 รีเซ็ตตู้</button>
+    </div>
+
+    <!-- Drawing & Preset Studio Modal -->
+    <div class="modal-backdrop" id="studioModal">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 class="modal-title">🎨 สตูดิโอสร้างปลา &amp; ผสมร่าง 3 ส่วน (25 แบบต่อส่วน)</h2>
+          <button class="btn" id="closeStudioBtn">✕ ปิด</button>
+        </div>
+
+        <div class="studio-grid">
+          <div class="draw-box">
+            <canvas id="drawCanvas" width="520" height="320"></canvas>
+            <div class="tool-row">
+              <button class="btn active" id="toolBrush">🖌️ พู่กัน</button>
+              <button class="btn" id="toolFill">🪣 เทสี</button>
+              <button class="btn" id="toolEraser">🧽 ยางลบ</button>
+              <button class="btn" id="undoBtn">↩️ Undo</button>
+              <button class="btn" id="redoBtn">↪️ Redo</button>
+              <button class="btn" id="clearDrawBtn">🗑️ ล้างกระดาน</button>
+            </div>
+            <div class="tool-row" id="paletteRow"></div>
+            <div class="tool-row">
+              <span class="hint">ขนาดแปรง:</span>
+              <input type="range" id="brushSizeRange" min="3" max="28" value="10" />
+              <span class="hint" id="brushSizeVal">10px</span>
+              <span class="hint" style="margin-left:auto;">💡 วาดหันหน้าไปทางขวา</span>
+            </div>
+          </div>
+
+          <div class="controls-panel">
+            <div class="field-row">
+              <label>ชื่อปลา:</label>
+              <input type="text" id="fishNameInput" placeholder="เช่น เจ้าทองคำ" maxlength="18" style="width:170px;" />
+            </div>
+
+            <div class="field-row">
+              <label>ขนาดสูงสุดเมื่อโตเต็มวัย:</label>
+              <select class="form-select" id="fishTierSelect">
+                <option value="1">Lv.1 — เล็กจิ๋ว</option>
+                <option value="2">Lv.2 — ขนาดเล็ก</option>
+                <option value="3" selected>Lv.3 — ขนาดกลาง</option>
+                <option value="4">Lv.4 — ขนาดใหญ่</option>
+                <option value="5">Lv.5 — ยักษ์ใหญ่</option>
+              </select>
+            </div>
+
+            <div class="field-row">
+              <label>เพศ:</label>
+              <select class="form-select" id="fishSexSelect">
+                <option value="random">สุ่มเพศ (♂ / ♀)</option>
+                <option value="male">ตัวผู้ (♂)</option>
+                <option value="female">ตัวเมีย (♀)</option>
+              </select>
+            </div>
+
+            <div class="field-row">
+              <label>สายพันธุ์/นิสัย:</label>
+              <select class="form-select" id="fishDietSelect">
+                <option value="herbivore">🐟 กินพืช/อาหารเม็ด (ใจดี)</option>
+                <option value="omnivore" selected>🐠 สารพัดกิน (เป็นมิตร)</option>
+                <option value="predator">🦈 นักล่า (กินลูกปลา/ตัวที่เล็กกว่า ≥2 ระดับ)</option>
+              </select>
+            </div>
+
+            <div class="field-row">
+              <label>อุปนิสัย:</label>
+              <select class="form-select" id="fishTraitSelect">
+                <option value="playful">✨ ขี้เล่น (ว่ายตามนิ้ว)</option>
+                <option value="shy">🌿 ขี้อาย (ชอบหลบหลังของแต่ง)</option>
+                <option value="curious">👀 ขี้สงสัย</option>
+              </select>
+            </div>
+
+            <div class="part-selector">
+              <div class="part-card">
+                <div class="part-card-title">หัว (25 แบบ)</div>
+                <canvas class="part-preview" id="headPreviewCanvas" width="120" height="72"></canvas>
+                <div class="part-name" id="headNameLabel">1. ปลาทอง</div>
+                <div class="part-nav">
+                  <button class="btn" id="prevHeadBtn">◀</button>
+                  <select class="mini-select" id="headSelect" style="width:100%;"></select>
+                  <button class="btn" id="nextHeadBtn">▶</button>
+                </div>
+              </div>
+
+              <div class="part-card">
+                <div class="part-card-title">กลางตัว (25 แบบ)</div>
+                <canvas class="part-preview" id="bodyPreviewCanvas" width="120" height="72"></canvas>
+                <div class="part-name" id="bodyNameLabel">1. ตัวกลม</div>
+                <div class="part-nav">
+                  <button class="btn" id="prevBodyBtn">◀</button>
+                  <select class="mini-select" id="bodySelect" style="width:100%;"></select>
+                  <button class="btn" id="nextBodyBtn">▶</button>
+                </div>
+              </div>
+
+              <div class="part-card">
+                <div class="part-card-title">หาง (25 แบบ)</div>
+                <canvas class="part-preview" id="tailPreviewCanvas" width="120" height="72"></canvas>
+                <div class="part-name" id="tailNameLabel">1. หางพัด</div>
+                <div class="part-nav">
+                  <button class="btn" id="prevTailBtn">◀</button>
+                  <select class="mini-select" id="tailSelect" style="width:100%;"></select>
+                  <button class="btn" id="nextTailBtn">▶</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="tool-row">
+              <button class="btn" id="stampOutlineBtn">✏️ ประทับเส้นร่าง (ไว้เทสี)</button>
+              <button class="btn" id="stampColorBtn">🎨 ประทับแบบลงสี</button>
+            </div>
+
+            <div class="tool-row" style="margin-top:6px;">
+              <button class="btn active" id="releaseFishBtn" style="flex:1; justify-content:center; padding:10px; font-size:14px;">
+                🌊 ปล่อยลงตู้ (เกิดเป็นลูกปลา 35% แล้วค่อยโต)
+              </button>
+            </div>
+            <div class="hint">
+              * ปลาที่ปล่อยลงตู้จะเริ่มจากขนาดลูกปลา (35%) เมื่อโตเต็มวัย (100%) และเพศตรงข้ามมาเจอกันจะมีโอกาสเกิดลูกปลาใหม่ (จำกัดสูงสุด 30 ตัว)
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // ==========================================
+      // 1. VIEWPORT ZOOM RESET ON LOAD / ROTATE
+      // ==========================================
+      function resetZoomScale() {
+        const vp = document.querySelector('meta[name="viewport"]');
+        if (vp) {
+          vp.setAttribute(
+            "content",
+            "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+          );
+        }
+        window.scrollTo(0, 0);
+        if (document.body) {
+          document.body.style.zoom = "1";
+        }
+      }
+      window.addEventListener("DOMContentLoaded", resetZoomScale);
+      window.addEventListener("pageshow", resetZoomScale);
+      window.addEventListener("orientationchange", () => setTimeout(resetZoomScale, 150));
+      window.addEventListener("resize", () => setTimeout(resetZoomScale, 150));
+
+      // ==========================================
+      // 2. WEB AUDIO KNOCK SOUND FOR HUNGRY FISH
+      // ==========================================
+      let audioCtx = null;
+      let lastKnockSoundAt = 0;
+
+      function unlockAudio() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+        } catch (_) {}
+      }
+
+      function playKnockSound() {
+        const nowMs = performance.now();
+        if (nowMs - lastKnockSoundAt < 900) return;
+        lastKnockSoundAt = nowMs;
+        try {
+          unlockAudio();
+          if (!audioCtx) return;
+          const t = audioCtx.currentTime;
+          [0, 0.13].forEach((offset, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            const baseFreq = idx === 0 ? 190 : 165;
+            osc.frequency.setValueAtTime(baseFreq, t + offset);
+            osc.frequency.exponentialRampToValueAtTime(62, t + offset + 0.085);
+
+            gain.gain.setValueAtTime(0.001, t + offset);
+            gain.gain.linearRampToValueAtTime(0.28, t + offset + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.095);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t + offset);
+            osc.stop(t + offset + 0.1);
+          });
+        } catch (_) {}
+      }
+
+      // ==========================================
+      // 3. CONSTANTS & 25-PART PRESETS (15 AQUATIC + 10 LAND/WEIRD)
+      // ==========================================
+      const MAX_FISH = 30;
+      const STORAGE_KEY = "kids_aquarium_studio_v5";
+
+      const HEAD_PARTS = [
+        { id: "h01", name: "ปลาทอง", color: "#fb923c" },
+        { id: "h02", name: "ปลาฉลาม", color: "#64748b" },
+        { id: "h03", name: "ปลาการ์ตูน", color: "#f97316" },
+        { id: "h04", name: "ปลากัด", color: "#38bdf8" },
+        { id: "h05", name: "ปลาปักเป้า", color: "#facc15" },
+        { id: "h06", name: "ปลากระเบน", color: "#818cf8" },
+        { id: "h07", name: "ม้าน้ำ", color: "#f472b6" },
+        { id: "h08", name: "ปลาหมึก", color: "#fb7185" },
+        { id: "h09", name: "ปลาโลมา", color: "#38bdf8" },
+        { id: "h10", name: "ปลาวาฬ", color: "#2563eb" },
+        { id: "h11", name: "ปลาสิงโต", color: "#ef4444" },
+        { id: "h12", name: "ปลาคาร์ฟ", color: "#f8fafc" },
+        { id: "h13", name: "ปลาปิรันย่า", color: "#94a3b8" },
+        { id: "h14", name: "ปลาเทวดา", color: "#a78bfa" },
+        { id: "h15", name: "ปลาซากุระ", color: "#fda4af" },
+        // 10 Land / Weird animals
+        { id: "h16", name: "ช้างน้อย", color: "#9ca3af" },
+        { id: "h17", name: "แมวเหมียว", color: "#fdba74" },
+        { id: "h18", name: "สุนัขจิ๋ว", color: "#d97706" },
+        { id: "h19", name: "นกแก้ว", color: "#22c55e" },
+        { id: "h20", name: "กบเขียว", color: "#4ade80" },
+        { id: "h21", name: "กระต่าย", color: "#f1f5f9" },
+        { id: "h22", name: "หมูอู๊ด", color: "#f9a8d4" },
+        { id: "h23", name: "จระเข้", color: "#15803d" },
+        { id: "h24", name: "ไดโนเสาร์", color: "#10b981" },
+        { id: "h25", name: "ยูนิคอร์น", color: "#e879f9" }
+      ];
+
+      const BODY_PARTS = [
+        { id: "b01", name: "ตัวกลม", color: "#fb923c" },
+        { id: "b02", name: "ตัวยาวเพรียว", color: "#38bdf8" },
+        { id: "b03", name: "ตัวลายทาง", color: "#f97316" },
+        { id: "b04", name: "ตัวจุดไข่ปลา", color: "#facc15" },
+        { id: "b05", name: "ตัวทรงใบไม้", color: "#34d399" },
+        { id: "b06", name: "ตัวป้อมน่ารัก", color: "#f472b6" },
+        { id: "b07", name: "ตัวครีบยาว", color: "#60a5fa" },
+        { id: "b08", name: "ตัวเกราะเกล็ด", color: "#a78bfa" },
+        { id: "b09", name: "ตัวทรงสามเหลี่ยม", color: "#2dd4bf" },
+        { id: "b10", name: "ตัวเรืองแสง", color: "#22d3ee" },
+        { id: "b11", name: "ตัวหนามน่ารัก", color: "#fb7185" },
+        { id: "b12", name: "ตัวทรงหยดน้ำ", color: "#3b82f6" },
+        { id: "b13", name: "ตัวลายคลื่น", color: "#0ea5e9" },
+        { id: "b14", name: "ตัวพองลม", color: "#fde047" },
+        { id: "b15", name: "ตัวสายรุ้ง", color: "#c084fc" },
+        // 10 Land / Weird animals
+        { id: "b16", name: "ตัวช้าง", color: "#9ca3af" },
+        { id: "b17", name: "ตัวแมว", color: "#fdba74" },
+        { id: "b18", name: "ตัวสุนัข", color: "#d97706" },
+        { id: "b19", name: "ตัวนก", color: "#22c55e" },
+        { id: "b20", name: "ตัวกบ", color: "#4ade80" },
+        { id: "b21", name: "ตัวกระต่าย", color: "#f1f5f9" },
+        { id: "b22", name: "ตัวหมู", color: "#f9a8d4" },
+        { id: "b23", name: "ตัวจระเข้", color: "#15803d" },
+        { id: "b24", name: "ตัวไดโนเสาร์", color: "#10b981" },
+        { id: "b25", name: "ตัวยูนิคอร์น", color: "#e879f9" }
+      ];
+
+      const TAIL_PARTS = [
+        { id: "t01", name: "หางพัด", color: "#fb923c" },
+        { id: "t02", name: "หางฉลาม", color: "#64748b" },
+        { id: "t03", name: "หางปลากัดพลิ้ว", color: "#38bdf8" },
+        { id: "t04", name: "หางพระจันทร์เสี้ยว", color: "#facc15" },
+        { id: "t05", name: "หางคู่ฟู", color: "#f472b6" },
+        { id: "t06", name: "หางริบบิ้น", color: "#a78bfa" },
+        { id: "t07", name: "หางใบพาย", color: "#2dd4bf" },
+        { id: "t08", name: "หางแฉก", color: "#fb7185" },
+        { id: "t09", name: "หางพู่", color: "#60a5fa" },
+        { id: "t10", name: "หางโลมา", color: "#0284c7" },
+        { id: "t11", name: "หางใบไม้", color: "#34d399" },
+        { id: "t12", name: "หางขนนกน้ำ", color: "#c084fc" },
+        { id: "t13", name: "หางระฆัง", color: "#fbbf24" },
+        { id: "t14", name: "หางพุ่มไฟ", color: "#f97316" },
+        { id: "t15", name: "หางมุก", color: "#e2e8f0" },
+        // 10 Land / Weird animals
+        { id: "t16", name: "หางช้าง", color: "#9ca3af" },
+        { id: "t17", name: "หางแมว", color: "#fdba74" },
+        { id: "t18", name: "หางสุนัข", color: "#d97706" },
+        { id: "t19", name: "หางนก", color: "#22c55e" },
+        { id: "t20", name: "หางกบ", color: "#4ade80" },
+        { id: "t21", name: "หางกระต่าย", color: "#f1f5f9" },
+        { id: "t22", name: "หางหมูขด", color: "#f9a8d4" },
+        { id: "t23", name: "หางจระเข้", color: "#15803d" },
+        { id: "t24", name: "หางไดโนเสาร์", color: "#10b981" },
+        { id: "t25", name: "หางยูนิคอร์น", color: "#e879f9" }
+      ];
+
+      // ==========================================
+      // 4. STATE MANAGEMENT
+      // ==========================================
+      const state = {
+        foodType: "pellet", // pellet | flakes | fry
+        noCannibal: true,
+        predatorEnabled: true,
+        growthSpeed: 1, // 1..10 (1 = slowest >=10 feedings/step, 10 = fastest)
+        lightMode: "auto", // auto | morning | day | sunset | night
+        decorMode: false,
+        liveMode: false,
+        wakeLock: null,
+        pointer: { x: null, y: null, active: false },
+        selectedDecorId: null,
+        draggingDecorId: null,
+        dragOffset: { x: 0, y: 0 },
+        fish: [],
+        foods: [],
+        decors: [],
+        effects: [], // { type: 'heart'|'knock'|'bubble', x, y, life, maxLife }
+        bubbles: []
+      };
+
+      function createDefaultDecors() {
+        return [
+          { id: "d1", kind: "plant", x: 0.16, y: 0.82, scale: 1.0 },
+          { id: "d2", kind: "rock", x: 0.42, y: 0.86, scale: 1.0 },
+          { id: "d3", kind: "chest", x: 0.68, y: 0.86, scale: 1.0 },
+          { id: "d4", kind: "coral", x: 0.86, y: 0.82, scale: 1.0 }
+        ];
+      }
+
+      function createFish({
+        name,
+        headIdx = 0,
+        bodyIdx = 0,
+        tailIdx = 0,
+        sizeTier = 3,
+        sex = "random",
+        diet = "omnivore",
+        trait = "playful",
+        spriteDataUrl = null,
+        startAsBaby = true,
+        x = null,
+        y = null,
+        isOffspring = false
+      }) {
+        const resolvedSex =
+          sex === "random" ? (Math.random() < 0.5 ? "male" : "female") : sex;
+        const tier = Math.max(1, Math.min(5, Number(sizeTier) || 3));
+        const initialGrowth = startAsBaby ? 0.35 : 1.0;
+
+        return {
+          id: "f_" + Math.random().toString(36).slice(2, 9),
+          name: name || "ปลาของฉัน",
+          headIdx: ((headIdx % 25) + 25) % 25,
+          bodyIdx: ((bodyIdx % 25) + 25) % 25,
+          tailIdx: ((tailIdx % 25) + 25) % 25,
+          sizeTier: tier,
+          growth: initialGrowth, // 0.35 -> 1.0
+          feedingsInCurrentStep: 0,
+          hunger: 55, // 0 = full (100% full), 100 = starving
+          sex: resolvedSex,
+          diet, // herbivore | omnivore | predator
+          trait, // playful | shy | curious
+          spriteDataUrl,
+          imgCache: null,
+          x: x !== null ? x : 0.2 + Math.random() * 0.6,
+          y: y !== null ? y : 0.25 + Math.random() * 0.45,
+          vx: (Math.random() < 0.5 ? -1 : 1) * (0.06 + Math.random() * 0.05),
+          vy: (Math.random() - 0.5) * 0.03,
+          facing: Math.random() < 0.5 ? 1 : -1,
+          breedCooldown: 6 + Math.random() * 6,
+          isOffspring: !!isOffspring,
+          knockTimer: 0
+        };
+      }
+
+      function createDefaultFish() {
+        return [
+          createFish({
+            name: "ทองคำ",
+            headIdx: 0,
+            bodyIdx: 0,
+            tailIdx: 0,
+            sizeTier: 3,
+            sex: "male",
+            diet: "omnivore",
+            trait: "playful",
+            startAsBaby: false,
+            x: 0.32,
+            y: 0.38
+          }),
+          createFish({
+            name: "มุกดา",
+            headIdx: 2,
+            bodyIdx: 2,
+            tailIdx: 2,
+            sizeTier: 3,
+            sex: "female",
+            diet: "herbivore",
+            trait: "curious",
+            startAsBaby: false,
+            x: 0.58,
+            y: 0.48
+          }),
+          createFish({
+            name: "ช้างน้ำจ้อย",
+            headIdx: 15,
+            bodyIdx: 1,
+            tailIdx: 16,
+            sizeTier: 4,
+            sex: "male",
+            diet: "predator",
+            trait: "playful",
+            startAsBaby: true,
+            x: 0.45,
+            y: 0.32
+          })
+        ];
+      }
+
+      function saveState() {
+        try {
+          const payload = {
+            foodType: state.foodType,
+            noCannibal: state.noCannibal,
+            predatorEnabled: state.predatorEnabled,
+            growthSpeed: state.growthSpeed,
+            lightMode: state.lightMode,
+            fish: state.fish.slice(0, MAX_FISH).map((f) => ({
+              id: f.id,
+              name: f.name,
+              headIdx: f.headIdx,
+              bodyIdx: f.bodyIdx,
+              tailIdx: f.tailIdx,
+              sizeTier: f.sizeTier,
+              growth: f.growth,
+              feedingsInCurrentStep: f.feedingsInCurrentStep,
+              hunger: f.hunger,
+              sex: f.sex,
+              diet: f.diet,
+              trait: f.trait,
+              spriteDataUrl: f.spriteDataUrl,
+              x: f.x,
+              y: f.y,
+              vx: f.vx,
+              vy: f.vy,
+              facing: f.facing,
+              breedCooldown: f.breedCooldown,
+              isOffspring: f.isOffspring
+            })),
+            decors: state.decors
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (_) {}
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            state.fish = createDefaultFish();
+            state.decors = createDefaultDecors();
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          state.foodType = parsed.foodType || "pellet";
+          state.noCannibal = parsed.noCannibal !== undefined ? !!parsed.noCannibal : true;
+          state.predatorEnabled = parsed.predatorEnabled !== undefined ? !!parsed.predatorEnabled : true;
+          state.growthSpeed = Math.max(1, Math.min(10, parsed.growthSpeed !== undefined ? Number(parsed.growthSpeed) : 1));
+          state.lightMode = parsed.lightMode || "auto";
+          state.decors = Array.isArray(parsed.decors) && parsed.decors.length > 0
+            ? parsed.decors
+            : createDefaultDecors();
+
+          if (Array.isArray(parsed.fish) && parsed.fish.length > 0) {
+            state.fish = parsed.fish.slice(0, MAX_FISH).map((item) =>
+              createFish({
+                name: item.name,
+                headIdx: item.headIdx,
+                bodyIdx: item.bodyIdx,
+                tailIdx: item.tailIdx,
+                sizeTier: item.sizeTier,
+                sex: item.sex,
+                diet: item.diet,
+                trait: item.trait,
+                spriteDataUrl: item.spriteDataUrl,
+                startAsBaby: false,
+                x: item.x,
+                y: item.y,
+                isOffspring: item.isOffspring
+              })
+            );
+            state.fish.forEach((f, idx) => {
+              const src = parsed.fish[idx];
+              if (src) {
+                f.growth = typeof src.growth === "number" ? Math.max(0.35, Math.min(1, src.growth)) : 1;
+                f.feedingsInCurrentStep = Number(src.feedingsInCurrentStep) || 0;
+                f.hunger = typeof src.hunger === "number" ? Math.max(0, Math.min(100, src.hunger)) : 50;
+                f.vx = typeof src.vx === "number" ? src.vx : f.vx;
+                f.vy = typeof src.vy === "number" ? src.vy : f.vy;
+                f.facing = src.facing === -1 ? -1 : 1;
+                f.breedCooldown = typeof src.breedCooldown === "number" ? src.breedCooldown : 6;
+              }
+            });
+          } else {
+            state.fish = createDefaultFish();
+          }
+        } catch (_) {
+          state.fish = createDefaultFish();
+          state.decors = createDefaultDecors();
+        }
+      }
+
+      // ==========================================
+      // 5. AQUARIUM CANVAS RENDERING & SIMULATION
+      // ==========================================
+      const canvas = document.getElementById("aquariumCanvas");
+      const ctx = canvas.getContext("2d");
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      // Seed ambient bubbles
+      for (let i = 0; i < 18; i++) {
+        state.bubbles.push({
+          x: Math.random(),
+          y: Math.random(),
+          r: 2 + Math.random() * 4.5,
+          speed: 0.03 + Math.random() * 0.05,
+          wobble: Math.random() * Math.PI * 2
+        });
+      }
+
+      function getEffectiveLightTheme() {
+        if (state.lightMode !== "auto") return state.lightMode;
+        const hour = new Date().getHours();
+        if (hour >= 6 && hour < 10) return "morning";
+        if (hour >= 10 && hour < 17) return "day";
+        if (hour >= 17 && hour < 20) return "sunset";
+        return "night";
+      }
+
+      function drawAquariumBackground(w, h, timeSec) {
+        const theme = getEffectiveLightTheme();
+        const palettes = {
+          morning: ["#0e4a6e", "#082f49", "#d9c59e"],
+          day: ["#0369a1", "#083344", "#e2cfa5"],
+          sunset: ["#7c2d12", "#2e1065", "#c28f6b"],
+          night: ["#040b18", "#07172d", "#334155"]
+        };
+        const pal = palettes[theme] || palettes.day;
+
+        const grad = ctx.createLinearGradient(0, 0, 0, h * 0.86);
+        grad.addColorStop(0, pal[0]);
+        grad.addColorStop(1, pal[1]);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Soft light rays from top
+        ctx.save();
+        ctx.globalAlpha = theme === "night" ? 0.07 : 0.14;
+        ctx.fillStyle = theme === "sunset" ? "#fdba74" : "#bae6fd";
+        for (let i = 0; i < 4; i++) {
+          const rx = w * (0.15 + i * 0.22) + Math.sin(timeSec * 0.5 + i) * 18;
+          ctx.beginPath();
+          ctx.moveTo(rx, 0);
+          ctx.lineTo(rx + 65, 0);
+          ctx.lineTo(rx + 150, h * 0.84);
+          ctx.lineTo(rx + 45, h * 0.84);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Sand floor
+        const sandTop = h * 0.84;
+        const sandGrad = ctx.createLinearGradient(0, sandTop, 0, h);
+        sandGrad.addColorStop(0, pal[2]);
+        sandGrad.addColorStop(1, "#785a3c");
+        ctx.fillStyle = sandGrad;
+        ctx.fillRect(0, sandTop, w, h - sandTop);
+
+        // Ambient bubbles
+        ctx.save();
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.55)";
+        ctx.lineWidth = 1.2;
+        state.bubbles.forEach((b) => {
+          b.y -= b.speed * 0.016;
+          b.x += Math.sin(timeSec * 2 + b.wobble) * 0.0005;
+          if (b.y < 0.04) {
+            b.y = 0.82;
+            b.x = Math.random();
+          }
+          ctx.beginPath();
+          ctx.arc(b.x * w, b.y * h, b.r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      function drawDecorItem(d, w, h, timeSec) {
+        const px = d.x * w;
+        const py = d.y * h;
+        const s = (d.scale || 1) * Math.min(w, h) * 0.0016;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(s, s);
+
+        if (d.kind === "plant") {
+          const sway = Math.sin(timeSec * 2.2 + px * 0.01) * 10;
+          ctx.strokeStyle = "#22c55e";
+          ctx.lineWidth = 10;
+          ctx.lineCap = "round";
+          [-18, 0, 18].forEach((ox, idx) => {
+            ctx.beginPath();
+            ctx.moveTo(ox, 0);
+            ctx.quadraticCurveTo(ox + sway * (0.6 + idx * 0.2), -45, ox + sway, -85);
+            ctx.stroke();
+          });
+        } else if (d.kind === "rock") {
+          ctx.fillStyle = "#64748b";
+          ctx.beginPath();
+          ctx.moveTo(-42, 6);
+          ctx.lineTo(-26, -26);
+          ctx.lineTo(10, -32);
+          ctx.lineTo(42, 6);
+          ctx.closePath();
+          ctx.fill();
+        } else if (d.kind === "chest") {
+          ctx.fillStyle = "#92400e";
+          ctx.fillRect(-30, -28, 60, 32);
+          ctx.fillStyle = "#f59e0b";
+          ctx.fillRect(-32, -32, 64, 8);
+          ctx.fillRect(-5, -20, 10, 12);
+        } else if (d.kind === "coral") {
+          ctx.strokeStyle = "#fb7185";
+          ctx.lineWidth = 9;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(0, 4);
+          ctx.lineTo(0, -44);
+          ctx.moveTo(0, -24);
+          ctx.lineTo(-22, -46);
+          ctx.moveTo(0, -18);
+          ctx.lineTo(22, -42);
+          ctx.stroke();
+        }
+
+        if (state.decorMode && state.selectedDecorId === d.id) {
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(-48, -92, 96, 104);
+        }
+        ctx.restore();
+      }
+
+      // Draw a part shape onto any 2D context (used both in Studio & Fish renderer)
+      function renderPartShape(c, slot, index, color, outlineOnly = false) {
+        c.save();
+        if (outlineOnly) {
+          c.strokeStyle = "#1e293b";
+          c.fillStyle = "transparent";
+          c.lineWidth = 3;
+        } else {
+          c.fillStyle = color;
+          c.strokeStyle = "#0f172a";
+          c.lineWidth = 2.2;
+        }
+
+        if (slot === "head") {
+          // Drawn around x: 25..75, y: 20..80 (facing right)
+          if (index >= 15) {
+            // Land/weird heads
+            if (index === 15) {
+              // ช้างน้อย (trunk)
+              c.beginPath();
+              c.arc(48, 48, 22, 0, Math.PI * 2);
+              c.moveTo(64, 48);
+              c.quadraticCurveTo(86, 52, 82, 74);
+              c.quadraticCurveTo(75, 78, 73, 66);
+              c.quadraticCurveTo(74, 55, 60, 56);
+              if (!outlineOnly) c.fill();
+              c.stroke();
+            } else if (index === 16) {
+              // แมวเหมียว (cat ears)
+              c.beginPath();
+              c.moveTo(32, 34);
+              c.lineTo(36, 14);
+              c.lineTo(48, 28);
+              c.lineTo(58, 14);
+              c.lineTo(64, 34);
+              c.arc(48, 50, 22, -0.3, Math.PI + 0.3);
+              c.closePath();
+              if (!outlineOnly) c.fill();
+              c.stroke();
+            } else {
+              // Generic quirky animal head
+              c.beginPath();
+              c.ellipse(50, 50, 25, 22, 0, 0, Math.PI * 2);
+              if (!outlineOnly) c.fill();
+              c.stroke();
+              if (index === 24) {
+                // Unicorn horn
+                c.beginPath();
+                c.moveTo(56, 30);
+                c.lineTo(74, 10);
+                c.lineTo(64, 32);
+                c.closePath();
+                if (!outlineOnly) c.fill();
+                c.stroke();
+              }
+            }
+          } else {
+            // Aquatic heads
+            c.beginPath();
+            c.ellipse(50, 50, 26, 23, 0, 0, Math.PI * 2);
+            if (!outlineOnly) c.fill();
+            c.stroke();
+          }
+          // Eye
+          c.fillStyle = "#ffffff";
+          c.beginPath();
+          c.arc(60, 44, 5.5, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+          c.fillStyle = "#0f172a";
+          c.beginPath();
+          c.arc(61.5, 44, 2.5, 0, Math.PI * 2);
+          c.fill();
+        } else if (slot === "body") {
+          // x: 20..80, y: 22..78
+          c.beginPath();
+          c.ellipse(50, 50, 30, 24, 0, 0, Math.PI * 2);
+          if (!outlineOnly) c.fill();
+          c.stroke();
+          if (!outlineOnly && index % 3 === 1) {
+            c.strokeStyle = "rgba(255,255,255,0.55)";
+            c.lineWidth = 2.5;
+            c.beginPath();
+            c.moveTo(42, 28);
+            c.lineTo(42, 72);
+            c.moveTo(56, 28);
+            c.lineTo(56, 72);
+            c.stroke();
+          }
+        } else if (slot === "tail") {
+          // x: 15..75, y: 22..78 (connects on right toward body)
+          c.beginPath();
+          c.moveTo(68, 50);
+          c.lineTo(24, 24);
+          c.quadraticCurveTo(36, 50, 24, 76);
+          c.closePath();
+          if (!outlineOnly) c.fill();
+          c.stroke();
+        }
+        c.restore();
+      }
+
+      function getFishPixelRadius(fish, w, h) {
+        const base = Math.min(w, h) * 0.042;
+        const tierScale = 0.65 + fish.sizeTier * 0.22;
+        return base * tierScale * fish.growth;
+      }
+
+      function drawFishEntity(fish, w, h, timeSec) {
+        const r = getFishPixelRadius(fish, w, h);
+        const px = fish.x * w;
+        const py = fish.y * h;
+        const wag = Math.sin(timeSec * 9 + px * 0.05) * 0.14;
+        const knockOffset = fish.knockTimer > 0 ? Math.sin(timeSec * 38) * 5 : 0;
+
+        ctx.save();
+        ctx.translate(px + knockOffset, py);
+        ctx.scale(fish.facing, 1);
+        ctx.rotate(wag);
+
+        if (fish.spriteDataUrl) {
+          if (!fish.imgCache) {
+            const img = new Image();
+            img.src = fish.spriteDataUrl;
+            fish.imgCache = img;
+          }
+          if (fish.imgCache.complete && fish.imgCache.naturalWidth > 0) {
+            ctx.drawImage(fish.imgCache, -r * 1.4, -r * 0.9, r * 2.8, r * 1.8);
+          }
+        } else {
+          // Render composite 3-part fish
+          ctx.save();
+          ctx.scale(r / 36, r / 36);
+          ctx.translate(-50, -50);
+          renderPartShape(ctx, "tail", fish.tailIdx, TAIL_PARTS[fish.tailIdx].color, false);
+          renderPartShape(ctx, "body", fish.bodyIdx, BODY_PARTS[fish.bodyIdx].color, false);
+          renderPartShape(ctx, "head", fish.headIdx, HEAD_PARTS[fish.headIdx].color, false);
+          ctx.restore();
+        }
+
+        ctx.restore();
+
+        // Name & hunger tag (subtle)
+        if (!state.liveMode) {
+          ctx.save();
+          ctx.font = "600 11px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "rgba(240, 249, 255, 0.88)";
+          const sexIcon = fish.sex === "male" ? "♂" : "♀";
+          const hungerTag = fish.hunger >= 65 ? " 🍽️!" : "";
+          ctx.fillText(`${fish.name} (${sexIcon})${hungerTag}`, px, py - r * 1.15);
+          ctx.restore();
+        }
+      }
+
+      function drawFoodItem(food, w, h) {
+        const px = food.x * w;
+        const py = food.y * h;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.15, Math.min(1, food.life / 25));
+        if (food.kind === "fry") {
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.ellipse(px, py, 7, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (food.kind === "flakes") {
+          ctx.fillStyle = "#86efac";
+          ctx.fillRect(px - 4, py - 3, 8, 6);
+        } else {
+          ctx.fillStyle = "#f59e0b";
+          ctx.beginPath();
+          ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawEffects(w, h) {
+        state.effects.forEach((ef) => {
+          const px = ef.x * w;
+          const py = ef.y * h;
+          const alpha = Math.max(0, ef.life / ef.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          if (ef.type === "heart") {
+            ctx.fillStyle = "#fb7185";
+            ctx.font = "bold 16px sans-serif";
+            ctx.fillText("♥", px, py);
+          } else if (ef.type === "knock") {
+            ctx.strokeStyle = "#fef08a";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(px, py, (1 - alpha) * 24 + 6, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+      }
+
+      function handleFishEatenMeal(fish, nutrition = 28) {
+        // Only called when fish is NOT 100% full (hunger > 0)
+        fish.hunger = Math.max(0, fish.hunger - nutrition);
+
+        // Growth speed 1..10:
+        // Level 1 (slowest): at least 10 feedings per +0.10 growth step
+        // Level 10 (fastest): 1 feeding per +0.10 growth step
+        const requiredFeedingsPerStep = Math.max(1, 11 - state.growthSpeed);
+        fish.feedingsInCurrentStep += 1;
+        if (fish.feedingsInCurrentStep >= requiredFeedingsPerStep) {
+          fish.feedingsInCurrentStep = 0;
+          if (fish.growth < 1.0) {
+            fish.growth = Math.min(1.0, Number((fish.growth + 0.1).toFixed(2)));
+          }
+        }
+      }
+
+      function tryBreedFish(a, b, w, h) {
+        if (state.fish.length >= MAX_FISH) return;
+        if (a.sex === b.sex) return;
+        if (a.growth < 0.99 || b.growth < 0.99) return;
+        if (a.hunger > 45 || b.hunger > 45) return;
+        if (a.breedCooldown > 0 || b.breedCooldown > 0) return;
+
+        const cooldownBase = Math.max(5, 28 - state.growthSpeed * 2.2);
+        a.breedCooldown = cooldownBase;
+        b.breedCooldown = cooldownBase;
+
+        const childTier = Math.max(1, Math.min(5, Math.round((a.sizeTier + b.sizeTier) / 2)));
+        const child = createFish({
+          name: `ลูก${a.name.slice(0, 4)}`,
+          headIdx: Math.random() < 0.5 ? a.headIdx : b.headIdx,
+          bodyIdx: Math.random() < 0.5 ? a.bodyIdx : b.bodyIdx,
+          tailIdx: Math.random() < 0.5 ? a.tailIdx : b.tailIdx,
+          sizeTier: childTier,
+          sex: "random",
+          diet: Math.random() < 0.5 ? a.diet : b.diet,
+          trait: Math.random() < 0.5 ? a.trait : b.trait,
+          startAsBaby: true,
+          x: (a.x + b.x) * 0.5,
+          y: Math.min(0.75, (a.y + b.y) * 0.5),
+          isOffspring: true
+        });
+        state.fish.push(child);
+        state.effects.push({
+          type: "heart",
+          x: child.x,
+          y: child.y - 0.03,
+          life: 1.4,
+          maxLife: 1.4
+        });
+      }
+
+      function updateSimulation(dt, w, h) {
+        const clampedDt = Math.min(dt, 0.05);
+
+        // Update foods (stop at safe floating top y>=0.12 and sand floor y<=0.81)
+        for (let i = state.foods.length - 1; i >= 0; i--) {
+          const fd = state.foods[i];
+          fd.life -= clampedDt;
+          if (fd.life <= 0) {
+            state.foods.splice(i, 1);
+            continue;
+          }
+          const sinkSpeed = fd.kind === "flakes" ? 0.025 : 0.045;
+          fd.y = Math.min(0.81, Math.max(0.12, fd.y + sinkSpeed * clampedDt));
+        }
+
+        // Update fish
+        for (let i = state.fish.length - 1; i >= 0; i--) {
+          const f = state.fish[i];
+          if (!f) continue;
+
+          if (f.breedCooldown > 0) f.breedCooldown = Math.max(0, f.breedCooldown - clampedDt);
+          if (f.knockTimer > 0) f.knockTimer = Math.max(0, f.knockTimer - clampedDt);
+
+          // Hunger progression (in liveMode fish don't starve to knock constantly, otherwise normal hunger)
+          if (!state.liveMode) {
+            f.hunger = Math.min(100, f.hunger + clampedDt * 1.4);
+          }
+
+          // Hungry fish knocks on glass with "knock-knock" sound
+          if (!state.liveMode && f.hunger >= 75 && Math.random() < clampedDt * 0.65) {
+            f.knockTimer = 0.75;
+            state.effects.push({
+              type: "knock",
+              x: f.x,
+              y: f.y,
+              life: 0.7,
+              maxLife: 0.7
+            });
+            playKnockSound();
+          }
+
+          let targetX = null;
+          let targetY = null;
+
+          // CRITICAL: Full fish (hunger <= 0) NEVER chase or eat food!
+          if (f.hunger > 0 && state.foods.length > 0) {
+            let bestDist = Infinity;
+            let bestIdx = -1;
+            for (let j = 0; j < state.foods.length; j++) {
+              const fd = state.foods[j];
+              if (fd.kind === "fry" && f.diet !== "predator" && f.diet !== "omnivore") continue;
+              const dx = fd.x - f.x;
+              const dy = fd.y - f.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = j;
+              }
+            }
+            if (bestIdx >= 0) {
+              const targetFood = state.foods[bestIdx];
+              targetX = targetFood.x;
+              targetY = targetFood.y;
+              if (bestDist < 0.045) {
+                state.foods.splice(bestIdx, 1);
+                handleFishEatenMeal(f, targetFood.kind === "fry" ? 36 : 26);
+                targetX = null;
+                targetY = null;
+              }
+            }
+          }
+
+          // Predator hunting other fish (only if hunger > 0, predator enabled, and target is >2 tiers smaller)
+          if (
+            targetX === null &&
+            f.hunger > 0 &&
+            state.predatorEnabled &&
+            f.diet === "predator" &&
+            f.growth >= 0.7
+          ) {
+            for (let k = state.fish.length - 1; k >= 0; k--) {
+              if (k === i) continue;
+              const prey = state.fish[k];
+              if (!prey) continue;
+              if (state.noCannibal) continue; // Protects pet fish from being eaten by each other
+              const tierDiff = f.sizeTier - prey.sizeTier;
+              if (tierDiff > 2) {
+                const dist = Math.hypot(prey.x - f.x, prey.y - f.y);
+                if (dist < 0.28) {
+                  targetX = prey.x;
+                  targetY = prey.y;
+                  if (dist < 0.04) {
+                    state.fish.splice(k, 1);
+                    if (k < i) i--;
+                    handleFishEatenMeal(f, 45);
+                    targetX = null;
+                    targetY = null;
+                  }
+                  break;
+                }
+              }
+            }
+          }
+
+          // Playful pointer attraction
+          if (targetX === null && state.pointer.active && f.trait === "playful" && state.pointer.x !== null) {
+            const dx = state.pointer.x - f.x;
+            const dy = state.pointer.y - f.y;
+            if (Math.hypot(dx, dy) < 0.25) {
+              targetX = state.pointer.x;
+              targetY = state.pointer.y;
+            }
+          }
+
+          // Steering
+          if (targetX !== null && targetY !== null) {
+            const dx = targetX - f.x;
+            const dy = targetY - f.y;
+            const len = Math.max(0.001, Math.hypot(dx, dy));
+            const speed = 0.16;
+            f.vx += ((dx / len) * speed - f.vx) * clampedDt * 4;
+            f.vy += ((dy / len) * speed - f.vy) * clampedDt * 4;
+          } else {
+            if (Math.random() < clampedDt * 0.8) {
+              f.vx += (Math.random() - 0.5) * 0.08;
+              f.vy += (Math.random() - 0.5) * 0.05;
+            }
+            f.vx = Math.max(-0.11, Math.min(0.11, f.vx));
+            f.vy = Math.max(-0.06, Math.min(0.06, f.vy));
+          }
+
+          f.x += f.vx * clampedDt;
+          f.y += f.vy * clampedDt;
+
+          if (f.x < 0.06) { f.x = 0.06; f.vx = Math.abs(f.vx); }
+          if (f.x > 0.94) { f.x = 0.94; f.vx = -Math.abs(f.vx); }
+          if (f.y < 0.13) { f.y = 0.13; f.vy = Math.abs(f.vy); }
+          if (f.y > 0.79) { f.y = 0.79; f.vy = -Math.abs(f.vy); }
+
+          if (Math.abs(f.vx) > 0.01) {
+            f.facing = f.vx >= 0 ? 1 : -1;
+          }
+        }
+
+        // Breeding check when adult fish meet
+        for (let i = 0; i < state.fish.length; i++) {
+          for (let j = i + 1; j < state.fish.length; j++) {
+            const a = state.fish[i];
+            const b = state.fish[j];
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 0.06) {
+              tryBreedFish(a, b, w, h);
+            }
+          }
+        }
+
+        // Update visual effects
+        for (let i = state.effects.length - 1; i >= 0; i--) {
+          const ef = state.effects[i];
+          ef.life -= clampedDt;
+          ef.y -= 0.03 * clampedDt;
+          if (ef.life <= 0) state.effects.splice(i, 1);
+        }
+
+        updateTopHudBadges();
+      }
+
+      let lastFrameTime = performance.now();
+      let hudSyncAccum = 0;
+      function frameLoop(now) {
+        const dt = (now - lastFrameTime) / 1000;
+        lastFrameTime = now;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+
+        updateSimulation(dt, w, h);
+        drawAquariumBackground(w, h, now / 1000);
+        state.decors.forEach((d) => drawDecorItem(d, w, h, now / 1000));
+        state.foods.forEach((fd) => drawFoodItem(fd, w, h));
+        state.fish.forEach((f) => drawFishEntity(f, w, h, now / 1000));
+        drawEffects(w, h);
+
+        hudSyncAccum += dt;
+        if (hudSyncAccum > 1.5) {
+          hudSyncAccum = 0;
+          saveState();
+        }
+        requestAnimationFrame(frameLoop);
+      }
+
+      // ==========================================
+      // 6. CANVAS POINTER INTERACTIONS (FEED & DECOR)
+      // ==========================================
+      function getPointerNorm(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches && e.touches[0] ? e.touches[0].clientY : e.clientY;
+        return {
+          x: Math.max(0.02, Math.min(0.98, (clientX - rect.left) / rect.width)),
+          y: Math.max(0.08, Math.min(0.92, (clientY - rect.top) / rect.height))
+        };
+      }
+
+      function onCanvasDown(e) {
+        unlockAudio();
+        const pt = getPointerNorm(e);
+        state.pointer = { x: pt.x, y: pt.y, active: true };
+
+        if (state.decorMode) {
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          let hit = null;
+          for (let i = state.decors.length - 1; i >= 0; i--) {
+            const d = state.decors[i];
+            const dist = Math.hypot(d.x * w - pt.x * w, d.y * h - pt.y * h);
+            if (dist < 55) {
+              hit = d;
+              break;
+            }
+          }
+          if (hit) {
+            state.selectedDecorId = hit.id;
+            state.draggingDecorId = hit.id;
+            state.dragOffset = { x: pt.x - hit.x, y: pt.y - hit.y };
+          } else {
+            state.selectedDecorId = null;
+            const kinds = ["plant", "rock", "chest", "coral"];
+            const nextKind = kinds[state.decors.length % kinds.length];
+            state.decors.push({
+              id: "d_" + Math.random().toString(36).slice(2, 7),
+              kind: nextKind,
+              x: pt.x,
+              y: Math.max(0.55, Math.min(0.88, pt.y)),
+              scale: 1
+            });
+            saveState();
+          }
+          return;
+        }
+
+        // Drop food safely away from extreme top/bottom
+        const safeY = Math.max(0.13, Math.min(0.79, pt.y));
+        state.foods.push({
+          kind: state.foodType,
+          x: pt.x,
+          y: safeY,
+          life: 25
+        });
+      }
+
+      function onCanvasMove(e) {
+        const pt = getPointerNorm(e);
+        state.pointer.x = pt.x;
+        state.pointer.y = pt.y;
+
+        if (state.decorMode && state.draggingDecorId) {
+          const d = state.decors.find((item) => item.id === state.draggingDecorId);
+          if (d) {
+            d.x = Math.max(0.05, Math.min(0.95, pt.x - state.dragOffset.x));
+            d.y = Math.max(0.35, Math.min(0.9, pt.y - state.dragOffset.y));
+          }
+        }
+      }
+
+      function onCanvasUp() {
+        state.pointer.active = false;
+        if (state.draggingDecorId) {
+          state.draggingDecorId = null;
+          saveState();
+        }
+      }
+
+      canvas.addEventListener("pointerdown", onCanvasDown);
+      canvas.addEventListener("pointermove", onCanvasMove);
+      window.addEventListener("pointerup", onCanvasUp);
+
+      // ==========================================
+      // 7. STUDIO MODAL: BRUSH, FLOOD FILL, UNDO/REDO & 25-PART PRESETS
+      // ==========================================
+      const studioModal = document.getElementById("studioModal");
+      const drawCanvas = document.getElementById("drawCanvas");
+      const dctx = drawCanvas.getContext("2d", { willReadFrequently: true });
+
+      let drawTool = "brush"; // brush | fill | eraser
+      let drawColor = "#fb923c";
+      let brushSize = 10;
+      let isDrawing = false;
+      let lastDrawPt = null;
+      let undoStack = [];
+      let redoStack = [];
+
+      const PALETTE = [
+        "#fb923c", "#f97316", "#facc15", "#22c55e", "#10b981",
+        "#06b6d4", "#38bdf8", "#3b82f6", "#8b5cf6", "#e879f9",
+        "#ec4899", "#f43f5e", "#ef4444", "#9ca3af", "#1e293b", "#ffffff"
+      ];
+
+      function initPalette() {
+        const row = document.getElementById("paletteRow");
+        row.innerHTML = "";
+        PALETTE.forEach((hex, idx) => {
+          const sw = document.createElement("button");
+          sw.type = "button";
+          sw.className = "color-swatch" + (idx === 0 ? " selected" : "");
+          sw.style.background = hex;
+          if (hex === "#ffffff") sw.style.boxShadow = "inset 0 0 0 1px #94a3b8";
+          sw.addEventListener("click", () => {
+            drawColor = hex;
+            if (drawTool === "eraser") setDrawTool("brush");
+            row.querySelectorAll(".color-swatch").forEach((el) => el.classList.remove("selected"));
+            sw.classList.add("selected");
+          });
+          row.appendChild(sw);
+        });
+      }
+
+      function pushUndoSnapshot() {
+        try {
+          if (undoStack.length >= 25) undoStack.shift();
+          undoStack.push(dctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
+          redoStack = [];
+        } catch (_) {}
+      }
+
+      function clearDrawingBoard(recordUndo = true) {
+        if (recordUndo) pushUndoSnapshot();
+        dctx.fillStyle = "#ffffff";
+        dctx.fillRect(0, 0, drawCanvas.width, drawCanvas.height);
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace("#", "");
+        const num = parseInt(clean, 16);
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+      }
+
+      function floodFillAt(startX, startY, fillHex) {
+        const w = drawCanvas.width;
+        const h = drawCanvas.height;
+        const sx = Math.floor(startX);
+        const sy = Math.floor(startY);
+        if (sx < 0 || sx >= w || sy < 0 || sy >= h) return;
+
+        const imgData = dctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        const startIdx = (sy * w + sx) * 4;
+        const targetR = data[startIdx];
+        const targetG = data[startIdx + 1];
+        const targetB = data[startIdx + 2];
+
+        const fillRgb = hexToRgb(fillHex);
+        if (
+          Math.abs(targetR - fillRgb.r) < 5 &&
+          Math.abs(targetG - fillRgb.g) < 5 &&
+          Math.abs(targetB - fillRgb.b) < 5
+        ) {
+          return;
+        }
+
+        const tolerance = 38;
+        const visited = new Uint8Array(w * h);
+        const stack = [sx, sy];
+
+        function matchesTarget(idx) {
+          return (
+            Math.abs(data[idx] - targetR) <= tolerance &&
+            Math.abs(data[idx + 1] - targetG) <= tolerance &&
+            Math.abs(data[idx + 2] - targetB) <= tolerance
+          );
+        }
+
+        while (stack.length > 0) {
+          const cy = stack.pop();
+          const cx = stack.pop();
+          if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
+          const pos = cy * w + cx;
+          if (visited[pos]) continue;
+          const idx = pos * 4;
+          if (!matchesTarget(idx)) continue;
+
+          visited[pos] = 1;
+          data[idx] = fillRgb.r;
+          data[idx + 1] = fillRgb.g;
+          data[idx + 2] = fillRgb.b;
+          data[idx + 3] = 255;
+
+          stack.push(cx + 1, cy, cx - 1, cy, cx, cy + 1, cx, cy - 1);
+        }
+
+        dctx.putImageData(imgData, 0, 0);
+      }
+
+      function getDrawCoords(e) {
+        const rect = drawCanvas.getBoundingClientRect();
+        const clientX = e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches && e.touches[0] ? e.touches[0].clientY : e.clientY;
+        return {
+          x: ((clientX - rect.left) / rect.width) * drawCanvas.width,
+          y: ((clientY - rect.top) / rect.height) * drawCanvas.height
+        };
+      }
+
+      function setDrawTool(tool) {
+        drawTool = tool;
+        document.getElementById("toolBrush").classList.toggle("active", tool === "brush");
+        document.getElementById("toolFill").classList.toggle("active", tool === "fill");
+        document.getElementById("toolEraser").classList.toggle("active", tool === "eraser");
+      }
+
+      drawCanvas.addEventListener("pointerdown", (e) => {
+        const pt = getDrawCoords(e);
+        pushUndoSnapshot();
+        if (drawTool === "fill") {
+          floodFillAt(pt.x, pt.y, drawColor);
+          return;
+        }
+        isDrawing = true;
+        lastDrawPt = pt;
+        dctx.save();
+        dctx.lineCap = "round";
+        dctx.lineJoin = "round";
+        dctx.lineWidth = brushSize;
+        dctx.strokeStyle = drawTool === "eraser" ? "#ffffff" : drawColor;
+        dctx.beginPath();
+        dctx.moveTo(pt.x, pt.y);
+        dctx.lineTo(pt.x + 0.1, pt.y + 0.1);
+        dctx.stroke();
+        dctx.restore();
+      });
+
+      drawCanvas.addEventListener("pointermove", (e) => {
+        if (!isDrawing || drawTool === "fill") return;
+        const pt = getDrawCoords(e);
+        dctx.save();
+        dctx.lineCap = "round";
+        dctx.lineJoin = "round";
+        dctx.lineWidth = brushSize;
+        dctx.strokeStyle = drawTool === "eraser" ? "#ffffff" : drawColor;
+        dctx.beginPath();
+        dctx.moveTo(lastDrawPt.x, lastDrawPt.y);
+        dctx.lineTo(pt.x, pt.y);
+        dctx.stroke();
+        dctx.restore();
+        lastDrawPt = pt;
+      });
+
+      window.addEventListener("pointerup", () => {
+        isDrawing = false;
+        lastDrawPt = null;
+      });
+
+      // Populate 25-item dropdowns for Head, Body, Tail
+      function populatePartSelect(selectEl, partsList) {
+        selectEl.innerHTML = "";
+        partsList.forEach((p, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          opt.textContent = `${idx + 1}. ${p.name}`;
+          selectEl.appendChild(opt);
+        });
+      }
+
+      const headSelect = document.getElementById("headSelect");
+      const bodySelect = document.getElementById("bodySelect");
+      const tailSelect = document.getElementById("tailSelect");
+
+      populatePartSelect(headSelect, HEAD_PARTS);
+      populatePartSelect(bodySelect, BODY_PARTS);
+      populatePartSelect(tailSelect, TAIL_PARTS);
+
+      function renderSinglePartPreview(canvasId, slot, idx, color) {
+        const pCanvas = document.getElementById(canvasId);
+        if (!pCanvas) return;
+        const pctx = pCanvas.getContext("2d");
+        pctx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+        pctx.save();
+        pctx.translate(pCanvas.width / 2, pCanvas.height / 2);
+        pctx.scale(0.72, 0.72);
+        pctx.translate(-50, -50);
+        renderPartShape(pctx, slot, idx, color, false);
+        pctx.restore();
+      }
+
+      function syncPartLabels() {
+        const hi = ((Number(headSelect.value) || 0) % 25 + 25) % 25;
+        const bi = ((Number(bodySelect.value) || 0) % 25 + 25) % 25;
+        const ti = ((Number(tailSelect.value) || 0) % 25 + 25) % 25;
+        document.getElementById("headNameLabel").textContent = `${hi + 1}. ${HEAD_PARTS[hi].name}`;
+        document.getElementById("bodyNameLabel").textContent = `${bi + 1}. ${BODY_PARTS[bi].name}`;
+        document.getElementById("tailNameLabel").textContent = `${ti + 1}. ${TAIL_PARTS[ti].name}`;
+        renderSinglePartPreview("headPreviewCanvas", "head", hi, HEAD_PARTS[hi].color);
+        renderSinglePartPreview("bodyPreviewCanvas", "body", bi, BODY_PARTS[bi].color);
+        renderSinglePartPreview("tailPreviewCanvas", "tail", ti, TAIL_PARTS[ti].color);
+      }
+
+      [headSelect, bodySelect, tailSelect].forEach((sel) => sel.addEventListener("change", syncPartLabels));
+      document.getElementById("prevHeadBtn").addEventListener("click", () => {
+        headSelect.value = String((Number(headSelect.value) + 24) % 25);
+        syncPartLabels();
+      });
+      document.getElementById("nextHeadBtn").addEventListener("click", () => {
+        headSelect.value = String((Number(headSelect.value) + 1) % 25);
+        syncPartLabels();
+      });
+      document.getElementById("prevBodyBtn").addEventListener("click", () => {
+        bodySelect.value = String((Number(bodySelect.value) + 24) % 25);
+        syncPartLabels();
+      });
+      document.getElementById("nextBodyBtn").addEventListener("click", () => {
+        bodySelect.value = String((Number(bodySelect.value) + 1) % 25);
+        syncPartLabels();
+      });
+      document.getElementById("prevTailBtn").addEventListener("click", () => {
+        tailSelect.value = String((Number(tailSelect.value) + 24) % 25);
+        syncPartLabels();
+      });
+      document.getElementById("nextTailBtn").addEventListener("click", () => {
+        tailSelect.value = String((Number(tailSelect.value) + 1) % 25);
+        syncPartLabels();
+      });
+
+      function stampCompositeParts(outlineOnly) {
+        pushUndoSnapshot();
+        const hi = ((Number(headSelect.value) || 0) % 25 + 25) % 25;
+        const bi = ((Number(bodySelect.value) || 0) % 25 + 25) % 25;
+        const ti = ((Number(tailSelect.value) || 0) % 25 + 25) % 25;
+
+        // Place Tail (left), Body (center), Head (right) side-by-side without overlapping centers
+        dctx.save();
+        dctx.translate(65, 55);
+        dctx.scale(2.1, 2.1);
+        renderPartShape(dctx, "tail", ti, TAIL_PARTS[ti].color, outlineOnly);
+        dctx.restore();
+
+        dctx.save();
+        dctx.translate(185, 55);
+        dctx.scale(2.1, 2.1);
+        renderPartShape(dctx, "body", bi, BODY_PARTS[bi].color, outlineOnly);
+        dctx.restore();
+
+        dctx.save();
+        dctx.translate(305, 55);
+        dctx.scale(2.1, 2.1);
+        renderPartShape(dctx, "head", hi, HEAD_PARTS[hi].color, outlineOnly);
+        dctx.restore();
+      }
+
+      document.getElementById("stampOutlineBtn").addEventListener("click", () => stampCompositeParts(true));
+      document.getElementById("stampColorBtn").addEventListener("click", () => stampCompositeParts(false));
+      document.getElementById("toolBrush").addEventListener("click", () => setDrawTool("brush"));
+      document.getElementById("toolFill").addEventListener("click", () => setDrawTool("fill"));
+      document.getElementById("toolEraser").addEventListener("click", () => setDrawTool("eraser"));
+      document.getElementById("clearDrawBtn").addEventListener("click", () => clearDrawingBoard(true));
+
+      document.getElementById("undoBtn").addEventListener("click", () => {
+        if (undoStack.length === 0) return;
+        redoStack.push(dctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
+        const prev = undoStack.pop();
+        dctx.putImageData(prev, 0, 0);
+      });
+
+      document.getElementById("redoBtn").addEventListener("click", () => {
+        if (redoStack.length === 0) return;
+        undoStack.push(dctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
+        const next = redoStack.pop();
+        dctx.putImageData(next, 0, 0);
+      });
+
+      const brushRange = document.getElementById("brushSizeRange");
+      const brushVal = document.getElementById("brushSizeVal");
+      brushRange.addEventListener("input", () => {
+        brushSize = Number(brushRange.value) || 10;
+        brushVal.textContent = `${brushSize}px`;
+      });
+
+      function isCanvasBlank() {
+        const data = dctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height).data;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i] < 245 || data[i + 1] < 245 || data[i + 2] < 245) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      document.getElementById("releaseFishBtn").addEventListener("click", () => {
+        if (state.fish.length >= MAX_FISH) return;
+        const hi = Number(headSelect.value) || 0;
+        const bi = Number(bodySelect.value) || 0;
+        const ti = Number(tailSelect.value) || 0;
+        const nameInput = document.getElementById("fishNameInput").value.trim();
+        const customSprite = isCanvasBlank() ? null : drawCanvas.toDataURL("image/png");
+
+        const newFish = createFish({
+          name: nameInput || `${HEAD_PARTS[hi].name}${TAIL_PARTS[ti].name}`,
+          headIdx: hi,
+          bodyIdx: bi,
+          tailIdx: ti,
+          sizeTier: Number(document.getElementById("fishTierSelect").value) || 3,
+          sex: document.getElementById("fishSexSelect").value,
+          diet: document.getElementById("fishDietSelect").value,
+          trait: document.getElementById("fishTraitSelect").value,
+          spriteDataUrl: customSprite,
+          startAsBaby: true
+        });
+
+        state.fish.push(newFish);
+        saveState();
+        updateTopHudBadges();
+        studioModal.classList.remove("open");
+      });
+
+      document.getElementById("openStudioBtn").addEventListener("click", () => {
+        unlockAudio();
+        studioModal.classList.add("open");
+        if (undoStack.length === 0) {
+          clearDrawingBoard(false);
+          stampCompositeParts(true);
+        }
+      });
+      document.getElementById("closeStudioBtn").addEventListener("click", () => {
+        studioModal.classList.remove("open");
+      });
+
+      // ==========================================
+      // 8. TOP & BOTTOM CONTROLS
+      // ==========================================
+      function updateTopHudBadges() {
+        document.getElementById("fishCountBadge").textContent = `🐠 ปลาในตู้: ${state.fish.length} / ${MAX_FISH}`;
+        const eff = getEffectiveLightTheme();
+        const labels = {
+          morning: "เช้าสดใส",
+          day: "กลางวัน",
+          sunset: "ยามเย็น",
+          night: "กลางคืน"
+        };
+        const modeTxt = state.lightMode === "auto" ? `ตามเวลาจริง (${labels[eff]})` : labels[eff];
+        document.getElementById("timeLightBadge").textContent = `🕒 แสง: ${modeTxt}`;
+      }
+
+      const noCannibalBtn = document.getElementById("toggleNoCannibalBtn");
+      function syncNoCannibalBtn() {
+        noCannibalBtn.classList.toggle("active", state.noCannibal);
+        noCannibalBtn.textContent = `🛡️ ห้ามกินกันเอง: ${state.noCannibal ? "เปิด" : "ปิด"}`;
+      }
+      noCannibalBtn.addEventListener("click", () => {
+        state.noCannibal = !state.noCannibal;
+        syncNoCannibalBtn();
+        saveState();
+      });
+
+      const predatorBtn = document.getElementById("togglePredatorBtn");
+      function syncPredatorBtn() {
+        predatorBtn.classList.toggle("active", state.predatorEnabled);
+        predatorBtn.textContent = `🦈 โหมดนักล่า: ${state.predatorEnabled ? "เปิด" : "ปิด"}`;
+      }
+      predatorBtn.addEventListener("click", () => {
+        state.predatorEnabled = !state.predatorEnabled;
+        syncPredatorBtn();
+        saveState();
+      });
+
+      const growthSelect = document.getElementById("growthSpeedSelect");
+      growthSelect.addEventListener("change", () => {
+        state.growthSpeed = Math.max(1, Math.min(10, Number(growthSelect.value) || 10));
+        saveState();
+      });
+
+      const lightSelect = document.getElementById("lightModeSelect");
+      lightSelect.addEventListener("change", () => {
+        state.lightMode = lightSelect.value;
+        updateTopHudBadges();
+        saveState();
+      });
+
+      // Wake Lock
+      const wakeBtn = document.getElementById("wakeLockBtn");
+      wakeBtn.addEventListener("click", async () => {
+        try {
+          if ("wakeLock" in navigator && !state.wakeLock) {
+            state.wakeLock = await navigator.wakeLock.request("screen");
+            wakeBtn.classList.add("active");
+            state.wakeLock.addEventListener("release", () => {
+              state.wakeLock = null;
+              wakeBtn.classList.remove("active");
+            });
+          } else if (state.wakeLock) {
+            await state.wakeLock.release();
+            state.wakeLock = null;
+            wakeBtn.classList.remove("active");
+          }
+        } catch (_) {}
+      });
+
+      // Live Aquarium Mode
+      document.getElementById("liveModeBtn").addEventListener("click", () => {
+        state.liveMode = true;
+        document.body.classList.add("live-mode");
+      });
+      document.getElementById("exitLiveBtn").addEventListener("click", () => {
+        state.liveMode = false;
+        document.body.classList.remove("live-mode");
+      });
+
+      // Food buttons
+      document.querySelectorAll("[data-food]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          unlockAudio();
+          state.foodType = btn.getAttribute("data-food");
+          document.querySelectorAll("[data-food]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+        });
+      });
+
+      // Decor mode
+      const decorBtn = document.getElementById("decorModeBtn");
+      decorBtn.addEventListener("click", () => {
+        state.decorMode = !state.decorMode;
+        decorBtn.classList.toggle("active", state.decorMode);
+        if (!state.decorMode) {
+          state.selectedDecorId = null;
+          saveState();
+        }
+      });
+
+      document.getElementById("clearFoodBtn").addEventListener("click", () => {
+        state.foods = [];
+      });
+
+      document.getElementById("resetTankBtn").addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state.fish = createDefaultFish();
+        state.foods = [];
+        state.decors = createDefaultDecors();
+        state.effects = [];
+        updateTopHudBadges();
+      });
+
+      // ==========================================
+      // 8.5 FULLSCREEN TOGGLE (WITH IFRAME / IOS FALLBACK)
+      // ==========================================
+      const fullscreenBtn = document.getElementById("fullscreenBtn");
+      const appContainer = document.getElementById("app");
+
+      function getFullscreenElement() {
+        return (
+          document.fullscreenElement ||
+          document.webkitFullscreenElement ||
+          document.mozFullScreenElement ||
+          document.msFullscreenElement ||
+          null
+        );
+      }
+
+      function syncFullscreenButton() {
+        if (!fullscreenBtn) return;
+        const isFs = !!getFullscreenElement() || document.body.classList.contains("pseudo-fullscreen");
+        fullscreenBtn.classList.toggle("active", isFs);
+        fullscreenBtn.textContent = isFs ? "🗗 ออกจากเต็มจอ" : "⛶ เต็มจอ";
+      }
+
+      async function toggleFullscreenMode() {
+        unlockAudio();
+        const currentFs = getFullscreenElement();
+        try {
+          if (currentFs) {
+            if (document.exitFullscreen) {
+              await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              await document.webkitExitFullscreen();
+            }
+            document.body.classList.remove("pseudo-fullscreen");
+            syncFullscreenButton();
+            return;
+          }
+
+          if (document.body.classList.contains("pseudo-fullscreen")) {
+            document.body.classList.remove("pseudo-fullscreen");
+            syncFullscreenButton();
+            return;
+          }
+
+          const el = appContainer || document.documentElement;
+          const reqFs =
+            el.requestFullscreen ||
+            el.webkitRequestFullscreen ||
+            el.mozRequestFullScreen ||
+            el.msRequestFullscreen;
+
+          if (reqFs) {
+            await reqFs.call(el);
+            syncFullscreenButton();
+          } else {
+            // Fallback for iPadOS Safari / restricted Google Sites iframe
+            document.body.classList.toggle("pseudo-fullscreen");
+            syncFullscreenButton();
+          }
+        } catch (_) {
+          // If native fullscreen is blocked inside Google Sites iframe, expand to fill viewport cleanly
+          document.body.classList.toggle("pseudo-fullscreen");
+          syncFullscreenButton();
+        }
+      }
+
+      if (fullscreenBtn) {
+        fullscreenBtn.addEventListener("click", toggleFullscreenMode);
+      }
+      ["fullscreenchange", "webkitfullscreenchange", "mozfullscreenchange", "MSFullscreenChange"].forEach(
+        (evtName) => document.addEventListener(evtName, syncFullscreenButton)
+      );
+
+      // ==========================================
+      // 9. BOOTSTRAP
+      // ==========================================
+      initPalette();
+      loadState();
+      syncNoCannibalBtn();
+      syncPredatorBtn();
+      growthSelect.value = String(state.growthSpeed);
+      syncPartLabels();
+      lightSelect.value = state.lightMode;
+      document.querySelectorAll("[data-food]").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-food") === state.foodType);
+      });
+      updateTopHudBadges();
+      requestAnimationFrame(frameLoop);
+    })();
+  </script>
+</body>
+</html>
