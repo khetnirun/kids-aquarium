@@ -1001,102 +1001,704 @@
       // Draw a part shape onto any 2D context (used both in Studio & Fish renderer)
       function renderPartShape(c, slot, index, color, outlineOnly = false) {
         c.save();
-        if (outlineOnly) {
-          c.strokeStyle = "#1e293b";
-          c.fillStyle = "transparent";
-          c.lineWidth = 3;
-        } else {
-          c.fillStyle = color;
-          c.strokeStyle = "#0f172a";
-          c.lineWidth = 2.2;
-        }
+        const idx = ((Number(index) || 0) % 25 + 25) % 25;
+
+        const applyFillStroke = (fillCol = color, lineCol = "#0f172a", lw = 2.2) => {
+          if (outlineOnly) {
+            c.strokeStyle = "#1e293b";
+            c.lineWidth = 3;
+            c.stroke();
+          } else {
+            c.fillStyle = fillCol;
+            c.strokeStyle = lineCol;
+            c.lineWidth = lw;
+            c.fill();
+            c.stroke();
+          }
+        };
+
+        const drawEye = (ex, ey, er = 5.2, lookRight = true) => {
+          c.save();
+          c.fillStyle = "#ffffff";
+          c.strokeStyle = outlineOnly ? "#1e293b" : "#0f172a";
+          c.lineWidth = 1.8;
+          c.beginPath();
+          c.arc(ex, ey, er, 0, Math.PI * 2);
+          if (!outlineOnly) c.fill();
+          c.stroke();
+          if (!outlineOnly) {
+            c.fillStyle = "#0f172a";
+            c.beginPath();
+            c.arc(ex + (lookRight ? er * 0.28 : -er * 0.28), ey, er * 0.45, 0, Math.PI * 2);
+            c.fill();
+          }
+          c.restore();
+        };
 
         if (slot === "head") {
-          // Drawn around x: 25..75, y: 20..80 (facing right)
-          if (index >= 15) {
-            // Land/weird heads
-            if (index === 15) {
-              // ช้างน้อย (trunk)
+          // Coordinate box: ~ x: 18..86, y: 14..84, facing right (+x)
+          if (idx === 0) {
+            // 1. ปลาทอง — หัวกลมแก้มป่อง ปากนิด
+            c.beginPath();
+            c.ellipse(48, 52, 25, 22, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#fdba74";
               c.beginPath();
-              c.arc(48, 48, 22, 0, Math.PI * 2);
-              c.moveTo(64, 48);
-              c.quadraticCurveTo(86, 52, 82, 74);
-              c.quadraticCurveTo(75, 78, 73, 66);
-              c.quadraticCurveTo(74, 55, 60, 56);
-              if (!outlineOnly) c.fill();
-              c.stroke();
-            } else if (index === 16) {
-              // แมวเหมียว (cat ears)
-              c.beginPath();
-              c.moveTo(32, 34);
-              c.lineTo(36, 14);
-              c.lineTo(48, 28);
-              c.lineTo(58, 14);
-              c.lineTo(64, 34);
-              c.arc(48, 50, 22, -0.3, Math.PI + 0.3);
-              c.closePath();
-              if (!outlineOnly) c.fill();
-              c.stroke();
-            } else {
-              // Generic quirky animal head
-              c.beginPath();
-              c.ellipse(50, 50, 25, 22, 0, 0, Math.PI * 2);
-              if (!outlineOnly) c.fill();
-              c.stroke();
-              if (index === 24) {
-                // Unicorn horn
+              c.arc(54, 58, 7, 0, Math.PI * 2);
+              c.fill();
+            }
+            drawEye(60, 44, 5.2);
+          } else if (idx === 1) {
+            // 2. ปลาฉลาม — จมูกเรียวแหลม มีครีบหลังเล็กและเหงือก
+            c.beginPath();
+            c.moveTo(26, 52);
+            c.quadraticCurveTo(45, 28, 78, 50);
+            c.quadraticCurveTo(48, 68, 26, 52);
+            c.closePath();
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(42, 34);
+            c.lineTo(38, 20);
+            c.lineTo(54, 32);
+            c.closePath();
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.strokeStyle = "#0f172a";
+              c.lineWidth = 1.8;
+              [34, 39, 44].forEach((gx) => {
                 c.beginPath();
-                c.moveTo(56, 30);
-                c.lineTo(74, 10);
-                c.lineTo(64, 32);
-                c.closePath();
-                if (!outlineOnly) c.fill();
+                c.moveTo(gx, 46);
+                c.lineTo(gx - 2, 56);
                 c.stroke();
-              }
+              });
+            }
+            drawEye(62, 46, 4.5);
+          } else if (idx === 2) {
+            // 3. ปลาการ์ตูน — หัวมนมีแถบขาวคาด
+            c.beginPath();
+            c.ellipse(49, 50, 25, 22, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#ffffff";
+              c.fillRect(54, 29, 7, 42);
+              c.strokeStyle = "#0f172a";
+              c.lineWidth = 1.6;
+              c.strokeRect(54, 29, 7, 42);
+            }
+            drawEye(65, 44, 4.8);
+          } else if (idx === 3) {
+            // 4. ปลากัด — หัวเรียวมีครีบเหงือกแผ่
+            c.beginPath();
+            c.moveTo(25, 50);
+            c.quadraticCurveTo(50, 26, 76, 48);
+            c.quadraticCurveTo(52, 72, 25, 50);
+            c.closePath();
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(44, 56);
+            c.quadraticCurveTo(34, 74, 54, 68);
+            c.closePath();
+            applyFillStroke("#7dd3fc");
+            drawEye(61, 45, 5);
+          } else if (idx === 4) {
+            // 5. ปลาปักเป้า — หัวป่องกลมปากจู๋
+            c.beginPath();
+            c.arc(48, 50, 26, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.arc(74, 52, 5.5, 0, Math.PI * 2);
+            applyFillStroke("#fef08a");
+            drawEye(59, 42, 6);
+          } else if (idx === 5) {
+            // 6. ปลากระเบน — หัวแบนกว้างรูปปีก
+            c.beginPath();
+            c.moveTo(22, 54);
+            c.quadraticCurveTo(50, 26, 78, 52);
+            c.quadraticCurveTo(50, 68, 22, 54);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(60, 46, 4.5);
+          } else if (idx === 6) {
+            // 7. ม้าน้ำ — หัวยื่นงวงยาวและมงกุฎเล็ก
+            c.beginPath();
+            c.moveTo(30, 34);
+            c.lineTo(34, 18);
+            c.lineTo(42, 32);
+            c.quadraticCurveTo(60, 34, 62, 50);
+            c.lineTo(82, 54);
+            c.lineTo(80, 62);
+            c.lineTo(60, 62);
+            c.quadraticCurveTo(50, 74, 30, 62);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(54, 44, 4.5);
+          } else if (idx === 7) {
+            // 8. ปลาหมึก — หัวโดมกลมโต
+            c.beginPath();
+            c.moveTo(26, 56);
+            c.bezierCurveTo(26, 20, 74, 20, 74, 56);
+            c.quadraticCurveTo(50, 66, 26, 56);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(40, 48, 5);
+            drawEye(62, 48, 5);
+          } else if (idx === 8) {
+            // 9. ปลาโลมา — จะงอยปากยื่นโค้งสวย
+            c.beginPath();
+            c.moveTo(24, 54);
+            c.quadraticCurveTo(45, 26, 66, 44);
+            c.lineTo(84, 50);
+            c.lineTo(66, 58);
+            c.quadraticCurveTo(46, 68, 24, 54);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(58, 44, 4.6);
+          } else if (idx === 9) {
+            // 10. ปลาวาฬ — หัวใหญ่ทรงโดมมน
+            c.beginPath();
+            c.ellipse(50, 50, 29, 25, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#bfdbfe";
+              c.beginPath();
+              c.ellipse(56, 58, 18, 9, 0, 0, Math.PI * 2);
+              c.fill();
+            }
+            drawEye(64, 44, 5);
+          } else if (idx === 10) {
+            // 11. ปลาสิงโต — มีหนามครีบแผ่รอบหัว
+            for (let a = -2.2; a <= 1.2; a += 0.55) {
+              c.beginPath();
+              c.moveTo(48, 48);
+              c.lineTo(48 + Math.cos(a) * 34, 48 + Math.sin(a) * 34);
+              c.lineWidth = 4;
+              c.strokeStyle = outlineOnly ? "#1e293b" : "#fca5a5";
+              c.stroke();
+            }
+            c.beginPath();
+            c.arc(48, 50, 21, 0, Math.PI * 2);
+            applyFillStroke(color);
+            drawEye(58, 45, 4.8);
+          } else if (idx === 11) {
+            // 12. ปลาคาร์ฟ — หัวปลาคาร์ฟมีหนวดเล็กสองข้างปาก
+            c.beginPath();
+            c.ellipse(49, 50, 26, 22, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.strokeStyle = "#ef4444";
+              c.lineWidth = 2.2;
+              c.beginPath();
+              c.moveTo(73, 53);
+              c.quadraticCurveTo(83, 56, 80, 64);
+              c.moveTo(72, 56);
+              c.quadraticCurveTo(79, 63, 74, 68);
+              c.stroke();
+            }
+            drawEye(60, 44, 4.8);
+          } else if (idx === 12) {
+            // 13. ปลาปิรันย่า — ขากรรไกรเด่นมีฟันซี่เล็ก
+            c.beginPath();
+            c.moveTo(25, 50);
+            c.lineTo(48, 28);
+            c.lineTo(76, 46);
+            c.lineTo(72, 66);
+            c.lineTo(44, 70);
+            c.closePath();
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#ffffff";
+              c.beginPath();
+              c.moveTo(60, 52);
+              c.lineTo(64, 57);
+              c.lineTo(68, 52);
+              c.lineTo(72, 57);
+              c.lineTo(75, 52);
+              c.fill();
+            }
+            drawEye(57, 41, 4.8);
+          } else if (idx === 13) {
+            // 14. ปลาเทวดา — หัวลาดชันสง่างาม
+            c.beginPath();
+            c.moveTo(26, 60);
+            c.lineTo(74, 48);
+            c.lineTo(46, 22);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(56, 45, 5);
+          } else if (idx === 14) {
+            // 15. ปลาซากุระ — หัวกลมนุ่มนวลมีแก้มชมพู
+            c.beginPath();
+            c.arc(49, 50, 24, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#f43f5e";
+              c.beginPath();
+              c.arc(57, 56, 5.5, 0, Math.PI * 2);
+              c.fill();
+            }
+            drawEye(60, 44, 5);
+          } else if (idx === 15) {
+            // 16. ช้างน้อย — หูกางและงวงโค้งยาว
+            c.beginPath();
+            c.arc(48, 48, 22, 0, Math.PI * 2);
+            c.moveTo(64, 48);
+            c.quadraticCurveTo(86, 52, 82, 74);
+            c.quadraticCurveTo(75, 78, 73, 66);
+            c.quadraticCurveTo(74, 55, 60, 56);
+            applyFillStroke(color);
+            c.beginPath();
+            c.ellipse(34, 48, 11, 16, -0.2, 0, Math.PI * 2);
+            applyFillStroke(color);
+            drawEye(58, 43, 4.5);
+          } else if (idx === 16) {
+            // 17. แมวเหมียว — หูแมวแหลมสองข้าง
+            c.beginPath();
+            c.moveTo(30, 36);
+            c.lineTo(35, 15);
+            c.lineTo(47, 30);
+            c.lineTo(59, 15);
+            c.lineTo(65, 36);
+            c.arc(48, 50, 22, -0.25, Math.PI + 0.25);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(57, 46, 4.6);
+          } else if (idx === 17) {
+            // 18. สุนัขจิ๋ว — หูพับตกน่ารัก
+            c.beginPath();
+            c.ellipse(49, 49, 23, 21, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.ellipse(34, 52, 8, 15, 0.25, 0, Math.PI * 2);
+            applyFillStroke("#92400e");
+            drawEye(59, 44, 4.6);
+          } else if (idx === 18) {
+            // 19. นกแก้ว — มีจะงอยปากโค้งงอ
+            c.beginPath();
+            c.arc(46, 48, 21, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(65, 44);
+            c.quadraticCurveTo(84, 46, 76, 64);
+            c.quadraticCurveTo(68, 58, 65, 54);
+            c.closePath();
+            applyFillStroke("#facc15");
+            drawEye(55, 43, 4.6);
+          } else if (idx === 19) {
+            // 20. กบเขียว — ตาโปนด้านบนหัว
+            c.beginPath();
+            c.ellipse(49, 54, 25, 18, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            drawEye(55, 33, 6.2);
+          } else if (idx === 20) {
+            // 21. กระต่าย — หูกระต่ายยาวตั้งขึ้น
+            c.beginPath();
+            c.ellipse(49, 54, 22, 19, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.ellipse(39, 25, 6, 16, -0.15, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.ellipse(53, 25, 6, 16, 0.1, 0, Math.PI * 2);
+            applyFillStroke(color);
+            drawEye(59, 50, 4.5);
+          } else if (idx === 21) {
+            // 22. หมูอู๊ด — จมูกหมูกลมมีรูจมูก
+            c.beginPath();
+            c.arc(48, 50, 23, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.ellipse(71, 52, 7, 9, 0, 0, Math.PI * 2);
+            applyFillStroke("#f472b6");
+            drawEye(57, 43, 4.5);
+          } else if (idx === 22) {
+            // 23. จระเข้ — ปากยาวแบนมีสันนูน
+            c.beginPath();
+            c.moveTo(24, 56);
+            c.lineTo(44, 34);
+            c.lineTo(84, 48);
+            c.lineTo(82, 58);
+            c.lineTo(44, 62);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(52, 41, 4.5);
+          } else if (idx === 23) {
+            // 24. ไดโนเสาร์ — หัวไดโนเสาร์มีแผ่นหลังเล็ก
+            c.beginPath();
+            c.moveTo(26, 56);
+            c.lineTo(42, 28);
+            c.lineTo(76, 42);
+            c.lineTo(74, 58);
+            c.lineTo(38, 66);
+            c.closePath();
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(32, 36);
+            c.lineTo(24, 24);
+            c.lineTo(38, 30);
+            c.closePath();
+            applyFillStroke("#fbbf24");
+            drawEye(58, 42, 4.6);
+          } else {
+            // 25. ยูนิคอร์น — มีเขาแหลมสีทองด้านหน้า
+            c.beginPath();
+            c.ellipse(48, 51, 23, 20, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(56, 32);
+            c.lineTo(76, 11);
+            c.lineTo(65, 34);
+            c.closePath();
+            applyFillStroke("#facc15");
+            drawEye(59, 46, 4.6);
+          }
+        } else if (slot === "body") {
+          // Coordinate box: ~ x: 18..82, y: 18..82
+          if (idx === 0) {
+            // 1. ตัวกลม
+            c.beginPath();
+            c.ellipse(50, 50, 29, 25, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+          } else if (idx === 1) {
+            // 2. ตัวยาวเพรียว
+            c.beginPath();
+            c.ellipse(50, 50, 34, 17, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+          } else if (idx === 2) {
+            // 3. ตัวลายทาง
+            c.beginPath();
+            c.ellipse(50, 50, 30, 23, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.strokeStyle = "#ffffff";
+              c.lineWidth = 3.5;
+              [38, 50, 62].forEach((sx) => {
+                c.beginPath();
+                c.moveTo(sx, 29);
+                c.lineTo(sx, 71);
+                c.stroke();
+              });
+            }
+          } else if (idx === 3) {
+            // 4. ตัวจุดไข่ปลา
+            c.beginPath();
+            c.ellipse(50, 50, 30, 23, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#ffffff";
+              [[38, 42], [50, 38], [62, 44], [44, 56], [58, 58]].forEach(([dx, dy]) => {
+                c.beginPath();
+                c.arc(dx, dy, 3.6, 0, Math.PI * 2);
+                c.fill();
+              });
+            }
+          } else if (idx === 4) {
+            // 5. ตัวทรงใบไม้
+            c.beginPath();
+            c.moveTo(20, 50);
+            c.quadraticCurveTo(50, 20, 80, 50);
+            c.quadraticCurveTo(50, 80, 20, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 5) {
+            // 6. ตัวป้อมน่ารัก
+            c.beginPath();
+            c.arc(50, 50, 26, 0, Math.PI * 2);
+            applyFillStroke(color);
+          } else if (idx === 6) {
+            // 7. ตัวครีบยาว
+            c.beginPath();
+            c.moveTo(22, 50);
+            c.lineTo(46, 18);
+            c.lineTo(78, 50);
+            c.lineTo(46, 82);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 7) {
+            // 8. ตัวเกราะเกล็ด
+            c.beginPath();
+            c.ellipse(50, 50, 30, 23, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.strokeStyle = "rgba(255,255,255,0.65)";
+              c.lineWidth = 2;
+              [42, 54].forEach((gx) => {
+                [38, 50, 62].forEach((gy) => {
+                  c.beginPath();
+                  c.arc(gx, gy, 6, 0.2, Math.PI - 0.2);
+                  c.stroke();
+                });
+              });
+            }
+          } else if (idx === 8) {
+            // 9. ตัวทรงสามเหลี่ยม
+            c.beginPath();
+            c.moveTo(22, 26);
+            c.lineTo(78, 50);
+            c.lineTo(22, 74);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 9) {
+            // 10. ตัวเรืองแสง
+            c.beginPath();
+            c.ellipse(50, 50, 31, 21, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "rgba(255,255,255,0.45)";
+              c.beginPath();
+              c.ellipse(50, 50, 18, 10, 0, 0, Math.PI * 2);
+              c.fill();
+            }
+          } else if (idx === 10) {
+            // 11. ตัวหนามน่ารัก
+            c.beginPath();
+            c.ellipse(50, 50, 27, 21, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(42, 29);
+            c.lineTo(48, 17);
+            c.lineTo(54, 29);
+            c.moveTo(56, 31);
+            c.lineTo(64, 20);
+            c.lineTo(66, 34);
+            applyFillStroke(color);
+          } else if (idx === 11) {
+            // 12. ตัวทรงหยดน้ำ
+            c.beginPath();
+            c.moveTo(20, 50);
+            c.bezierCurveTo(38, 22, 78, 30, 78, 50);
+            c.bezierCurveTo(78, 70, 38, 78, 20, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 12) {
+            // 13. ตัวลายคลื่น
+            c.beginPath();
+            c.ellipse(50, 50, 30, 23, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.strokeStyle = "#e0f2fe";
+              c.lineWidth = 2.6;
+              c.beginPath();
+              c.moveTo(28, 44);
+              c.quadraticCurveTo(40, 36, 50, 44);
+              c.quadraticCurveTo(60, 52, 72, 44);
+              c.moveTo(28, 56);
+              c.quadraticCurveTo(40, 48, 50, 56);
+              c.quadraticCurveTo(60, 64, 72, 56);
+              c.stroke();
+            }
+          } else if (idx === 13) {
+            // 14. ตัวพองลม
+            c.beginPath();
+            c.arc(50, 50, 27, 0, Math.PI * 2);
+            applyFillStroke(color);
+          } else if (idx === 14) {
+            // 15. ตัวสายรุ้ง
+            c.beginPath();
+            c.ellipse(50, 50, 30, 23, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              ["#fb7185", "#facc15", "#34d399", "#38bdf8"].forEach((sc, i) => {
+                c.strokeStyle = sc;
+                c.lineWidth = 3;
+                c.beginPath();
+                c.moveTo(34 + i * 10, 30);
+                c.lineTo(34 + i * 10, 70);
+                c.stroke();
+              });
             }
           } else {
-            // Aquatic heads
+            // 16..25 ตัวสัตว์บก/แปลกตา (ทรงลำตัวชัดเจนพร้อมขา/ครีบพยุง)
             c.beginPath();
-            c.ellipse(50, 50, 26, 23, 0, 0, Math.PI * 2);
-            if (!outlineOnly) c.fill();
-            c.stroke();
+            c.ellipse(50, 48, 30, 20, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            [32, 64].forEach((lx) => {
+              c.beginPath();
+              c.rect(lx, 64, 8, 14);
+              applyFillStroke(color);
+            });
+            if (idx === 23) {
+              // แผ่นหลังไดโนเสาร์
+              [36, 50, 62].forEach((sx) => {
+                c.beginPath();
+                c.moveTo(sx - 5, 29);
+                c.lineTo(sx, 18);
+                c.lineTo(sx + 5, 29);
+                c.closePath();
+                applyFillStroke("#facc15");
+              });
+            }
           }
-          // Eye
-          c.fillStyle = "#ffffff";
-          c.beginPath();
-          c.arc(60, 44, 5.5, 0, Math.PI * 2);
-          c.fill();
-          c.stroke();
-          c.fillStyle = "#0f172a";
-          c.beginPath();
-          c.arc(61.5, 44, 2.5, 0, Math.PI * 2);
-          c.fill();
-        } else if (slot === "body") {
-          // x: 20..80, y: 22..78
-          c.beginPath();
-          c.ellipse(50, 50, 30, 24, 0, 0, Math.PI * 2);
-          if (!outlineOnly) c.fill();
-          c.stroke();
-          if (!outlineOnly && index % 3 === 1) {
-            c.strokeStyle = "rgba(255,255,255,0.55)";
-            c.lineWidth = 2.5;
+        } else {
+          // slot === "tail" — coordinate box: ~ x: 16..76, y: 18..82
+          if (idx === 0) {
+            // 1. หางพัด
             c.beginPath();
-            c.moveTo(42, 28);
-            c.lineTo(42, 72);
-            c.moveTo(56, 28);
-            c.lineTo(56, 72);
+            c.moveTo(68, 50);
+            c.lineTo(24, 24);
+            c.quadraticCurveTo(36, 50, 24, 76);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 1) {
+            // 2. หางฉลาม (แฉกบนยาวกว่าล่าง)
+            c.beginPath();
+            c.moveTo(68, 48);
+            c.lineTo(20, 18);
+            c.lineTo(36, 52);
+            c.lineTo(24, 74);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 2) {
+            // 3. หางปลากัดพลิ้ว (ชายครีบพริ้วระลอก)
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.bezierCurveTo(44, 14, 18, 22, 22, 42);
+            c.bezierCurveTo(28, 50, 16, 58, 22, 78);
+            c.bezierCurveTo(42, 82, 54, 62, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 3) {
+            // 4. หางพระจันทร์เสี้ยว
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.quadraticCurveTo(34, 18, 22, 24);
+            c.quadraticCurveTo(34, 50, 22, 76);
+            c.quadraticCurveTo(34, 82, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 4) {
+            // 5. หางคู่ฟู
+            c.beginPath();
+            c.moveTo(68, 46);
+            c.quadraticCurveTo(32, 16, 20, 32);
+            c.quadraticCurveTo(34, 46, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(68, 54);
+            c.quadraticCurveTo(32, 84, 20, 68);
+            c.quadraticCurveTo(34, 54, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 5) {
+            // 6. หางริบบิ้น
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.bezierCurveTo(46, 24, 34, 74, 18, 44);
+            c.lineTo(22, 56);
+            c.bezierCurveTo(36, 82, 48, 36, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 6) {
+            // 7. หางใบพาย
+            c.beginPath();
+            c.ellipse(44, 50, 22, 14, -0.2, 0, Math.PI * 2);
+            applyFillStroke(color);
+          } else if (idx === 7) {
+            // 8. หางแฉก (V-shape sharp)
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.lineTo(20, 22);
+            c.lineTo(38, 50);
+            c.lineTo(20, 78);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 8) {
+            // 9. หางพู่
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.lineTo(36, 44);
+            c.arc(30, 50, 14, 0, Math.PI * 2);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 9) {
+            // 10. หางโลมา (ครีบแนวนอน)
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.quadraticCurveTo(42, 24, 18, 28);
+            c.quadraticCurveTo(34, 50, 18, 72);
+            c.quadraticCurveTo(42, 76, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 10) {
+            // 11. หางใบไม้
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.quadraticCurveTo(42, 22, 20, 50);
+            c.quadraticCurveTo(42, 78, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 11) {
+            // 12. หางขนนกน้ำ
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.lineTo(24, 20);
+            c.lineTo(32, 38);
+            c.lineTo(18, 50);
+            c.lineTo(32, 62);
+            c.lineTo(24, 80);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 12) {
+            // 13. หางระฆัง
+            c.beginPath();
+            c.moveTo(68, 44);
+            c.quadraticCurveTo(36, 26, 22, 22);
+            c.lineTo(22, 78);
+            c.quadraticCurveTo(36, 74, 68, 56);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 13) {
+            // 14. หางพุ่มไฟ
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.lineTo(38, 28);
+            c.lineTo(42, 42);
+            c.lineTo(18, 36);
+            c.lineTo(32, 50);
+            c.lineTo(18, 64);
+            c.lineTo(42, 58);
+            c.lineTo(38, 72);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 14) {
+            // 15. หางมุก
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.lineTo(28, 28);
+            c.quadraticCurveTo(38, 50, 28, 72);
+            c.closePath();
+            applyFillStroke(color);
+            c.beginPath();
+            c.arc(22, 50, 6.5, 0, Math.PI * 2);
+            applyFillStroke("#f8fafc");
+          } else if (idx === 21) {
+            // 22. หางหมูขด
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.bezierCurveTo(46, 30, 32, 68, 24, 46);
+            c.arc(27, 44, 5, 0, Math.PI * 1.6);
+            c.lineWidth = 4;
+            c.strokeStyle = outlineOnly ? "#1e293b" : color;
             c.stroke();
+          } else {
+            // 16..25 หางสัตว์บก/แปลกตา (ช้าง แมว สุนัข นก กบ กระต่าย จระเข้ ไดโนเสาร์ ยูนิคอร์น)
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.quadraticCurveTo(40, 30, 22, 34);
+            c.lineTo(22, 66);
+            c.quadraticCurveTo(40, 70, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+            if (idx === 20) {
+              // หางป้อมกระต่าย
+              c.beginPath();
+              c.arc(24, 50, 8, 0, Math.PI * 2);
+              applyFillStroke("#ffffff");
+            }
           }
-        } else if (slot === "tail") {
-          // x: 15..75, y: 22..78 (connects on right toward body)
-          c.beginPath();
-          c.moveTo(68, 50);
-          c.lineTo(24, 24);
-          c.quadraticCurveTo(36, 50, 24, 76);
-          c.closePath();
-          if (!outlineOnly) c.fill();
-          c.stroke();
         }
+
         c.restore();
       }
 
