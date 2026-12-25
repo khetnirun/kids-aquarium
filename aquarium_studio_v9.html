@@ -1,0 +1,3370 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kids Aquarium Studio v9 — ตู้ปลาวาดเองอัจฉริยะ</title>
+  <style>
+    :root {
+      --bg-deep: #061826;
+      --panel-bg: rgba(10, 32, 50, 0.86);
+      --panel-border: rgba(125, 211, 252, 0.25);
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --danger: #fb7185;
+      --text: #f0f9ff;
+      --muted: #94a3b8;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      touch-action: manipulation;
+    }
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #aquariumCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    /* Top HUD */
+    .hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 15;
+      pointer-events: none;
+    }
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      pointer-events: auto;
+    }
+    .pill, .btn {
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { background: rgba(18, 52, 79, 0.95); border-color: var(--accent); }
+    .btn:active { transform: scale(0.96); }
+    .btn.active { background: rgba(14, 116, 144, 0.85); border-color: #7dd3fc; box-shadow: 0 0 12px rgba(56,189,248,0.35); }
+    .btn.warn.active { background: rgba(180, 83, 9, 0.85); border-color: #fcd34d; }
+    .btn.danger.active { background: rgba(190, 18, 60, 0.85); border-color: #fda4af; }
+    .pill { cursor: default; font-size: 12px; }
+    select.mini-select {
+      background: rgba(8, 25, 40, 0.92);
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+    }
+
+    /* Bottom Dock */
+    .hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      align-items: center;
+      max-width: 96vw;
+      padding: 8px 12px;
+      border-radius: 22px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+    }
+
+    /* Live Mode exit button */
+    #exitLiveBtn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 40;
+      display: none;
+      background: rgba(6, 24, 38, 0.55);
+      color: rgba(240, 249, 255, 0.8);
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    body.live-mode .hud-top,
+    body.live-mode .hud-bottom { display: none !important; }
+    body.live-mode #exitLiveBtn { display: inline-flex; }
+    #exitLiveBtn {opacity:1;transition:opacity .45s ease;}
+    body.live-mode #exitLiveBtn.live-hidden {opacity:0;pointer-events:none;}
+    body.live-mode #decorPanel {display:none!important;}
+    #eatFishBtn.active {border-color:#fb7185;background:#742c42;color:#fff1f2;}
+    #decorPanel {position:absolute;right:12px;top:66px;bottom:86px;width:min(340px,calc(100vw - 24px));display:none;flex-direction:column;gap:9px;z-index:22;background:rgba(7,26,40,.97);border:1px solid #345c76;border-radius:18px;padding:12px;box-shadow:0 16px 45px #03132180;overflow:hidden;}
+    #decorPanel.open {display:flex;}
+    .decor-panel-head,.decor-tabs,.decor-edit-row {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;}
+    .decor-panel-head strong {font-size:15px;}
+    .decor-tabs .btn {flex:1;justify-content:center;}
+    #decorCatalog,#decorPlacedList {overflow-y:auto;min-height:0;flex:1;padding:3px;}
+    #decorCatalog {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-content:start;}
+    #decorPlacedList {display:flex;flex-direction:column;gap:6px;}
+    #decorCatalog[hidden],#decorPlacedList[hidden] {display:none;}
+    .decor-tile,.decor-list-item {min-width:0;border:1px solid #284859;border-radius:11px;background:#0c3347;color:#e5f3fa;cursor:pointer;font-family:inherit;font-size:11px;padding:5px;display:flex;align-items:center;}
+    .decor-tile {flex-direction:column;gap:3px;justify-content:center;}
+    .decor-tile canvas {width:100%;height:auto;aspect-ratio:112/80;}
+    .decor-tile span {line-height:1.3;text-align:center;min-height:28px;display:flex;align-items:center;}
+    .decor-list-item {gap:9px;text-align:left;font-size:12px;}
+    .decor-tile.active,.decor-list-item.active,.decor-tile:hover,.decor-list-item:hover {border-color:#7dd3fc;background:#15506a;}
+    .decor-edit-row {background:#071e30;border-radius:11px;padding:7px;justify-content:flex-start;}
+    #decorScale {flex:1;min-width:80px;max-width:132px;accent-color:#38bdf8;}
+    #removeDecorBtn {color:#fda4af;border-color:#9f4052;}
+    #decorPlacementBar {display:none;align-items:center;gap:8px;justify-content:space-between;}
+    #decorPanel.placing {top:auto;bottom:98px;left:50%;right:auto;transform:translateX(-50%);width:min(410px,calc(100vw - 24px));}
+    #decorPanel.placing > :not(#decorPlacementBar) {display:none!important;}
+    #decorPanel.placing #decorPlacementBar {display:flex;}
+    .decor-studio-modal {width:min(650px,96vw);}
+    #decorDrawCanvas {width:100%;height:auto;display:block;border-radius:11px;touch-action:none;cursor:crosshair;background-color:#f1f5f9;background-image:linear-gradient(45deg,#d9e2ea 25%,transparent 25%),linear-gradient(-45deg,#d9e2ea 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#d9e2ea 75%),linear-gradient(-45deg,transparent 75%,#d9e2ea 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;}
+    .meter-track {height:7px;border-radius:6px;overflow:hidden;background:#244251;}
+    .meter-fill {height:100%;border-radius:6px;background:#34d399;}
+    .meter-label {display:flex;justify-content:space-between;gap:6px;font-size:11px;color:#cbe6f1;}
+    @media(max-width:600px){#decorPanel {top:100px;bottom:115px;width:min(300px,calc(100vw - 24px));}#decorPanel.placing{bottom:126px;} .decor-tile canvas{max-height:59px;} }
+
+    /* Modal Studio */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 12, 20, 0.82);
+      backdrop-filter: blur(6px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(980px, 98vw);
+      max-height: 94vh;
+      overflow-y: auto;
+      background: #091e30;
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding-bottom: 10px;
+    }
+    .modal-title { font-size: 18px; font-weight: 700; margin: 0; }
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 520px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+    .draw-box {
+      background: #04101a;
+      border: 1px solid rgba(125, 211, 252, 0.3);
+      border-radius: 14px;
+      padding: 10px;
+    }
+    #drawCanvas {
+      width: 100%;
+      max-width: 520px;
+      aspect-ratio: 520 / 320;
+      height: auto;
+      display: block;
+      background: #ffffff;
+      border-radius: 10px;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .tool-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .color-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .color-swatch.selected { border-color: #ffffff; transform: scale(1.15); }
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(12, 38, 60, 0.7);
+      border: 1px solid rgba(125, 211, 252, 0.2);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .field-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .field-row label { font-size: 13px; color: #bae6fd; font-weight: 600; }
+    input[type="text"], select.form-select {
+      background: #051624;
+      color: var(--text);
+      border: 1px solid rgba(125, 211, 252, 0.3);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    .part-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .part-card {
+      background: #061826;
+      border: 1px solid rgba(125, 211, 252, 0.2);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+    }
+    .part-preview {
+      width: 100%;
+      height: 68px;
+      display: block;
+      margin: 4px auto 6px;
+      background: #04101a;
+      border: 1px solid rgba(125, 211, 252, 0.16);
+      border-radius: 8px;
+    }
+    .part-card-title { font-size: 12px; font-weight: 700; color: #7dd3fc; margin-bottom: 4px; }
+    .part-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .part-name { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hint { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+    input[type="text"] { user-select:text; }
+    .studio-grid {grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);}
+    .editor-top {display:flex;justify-content:space-between;align-items:center;gap:8px;}
+    .editor-top strong {font-size:14px;color:#bae6fd}
+    .editor-presets {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex-shrink:0}
+    .random-btn {background:#075b72;border-color:#38bdf8;color:#e0f7ff;}
+    .random-btn:hover {background:#0e7490;}
+    .food-field {border:1px solid var(--panel-border);border-radius:12px;margin:2px 0;padding:10px;min-width:0;}
+    .food-field legend {color:#bae6fd;font-size:13px;font-weight:700;padding:0 4px;}
+    .food-choices {display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+    .food-choice {display:inline-flex;align-items:center;gap:5px;padding:6px 8px;background:#071d2c;border:1px solid #29485c;border-radius:8px;color:#d6e9f2;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;}
+    .food-choice:has(input:checked) {background:#0d4a59;border-color:#35a6bb;color:#f0fdff;}
+    .food-choice input[type="checkbox"] {width:16px;height:16px;margin:0;accent-color:#34d399;cursor:pointer;}
+    .food-field .hint {margin-top:6px;}
+    .food-error {font-size:12px;color:#fda4af;line-height:1.4;}
+    .food-error:empty {display:none;}
+    .fish-info .food-choices {gap:5px;}
+    .fish-speed-row {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+    .fish-speed-row select {flex:1;min-width:108px;max-width:160px;}
+    .fish-info .food-choice {padding:4px 6px;font-size:11.5px;}
+    @media(max-width:520px){.editor-presets{width:100%;justify-content:flex-start}.food-choice{white-space:normal}.fish-info .food-choice{padding:4px}}
+    .layer-tabs {margin-bottom:8px}
+    .position-tools .btn {min-width:30px;justify-content:center;padding:4px 9px}
+    #customColor {width:34px;height:28px;border:1px solid var(--panel-border);border-radius:8px;background:#04101a;padding:2px;cursor:pointer}
+    .btn:disabled {opacity:.38;cursor:not-allowed;}
+    .layer-tabs [data-layer] {flex:1;justify-content:center}
+    .layer-tabs [data-layer].active {background:#0e7490}
+    #drawCanvas {background:#f7faff;}
+    .part-selector {grid-template-columns:repeat(3,minmax(0,1fr));}
+    .part-card {min-width:0;padding:6px;}
+    .part-nav .btn {padding:5px}
+    .part-nav select {min-width:0;padding:5px;width:100%}
+    .manager-modal {width:min(740px,96vw);}
+    #fishManagerList {display:grid;gap:8px;}
+    .fish-row {display:grid;grid-template-columns:100px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid var(--panel-border);border-radius:14px;background:#0c263a;}
+    .fish-thumb {width:100px;height:66px;border-radius:10px;background:linear-gradient(155deg,#17658a,#082b45);}
+    .fish-info {min-width:0;display:flex;flex-direction:column;gap:6px}
+    .fish-info input {width:100%}
+    .fish-actions {display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+    .fish-actions .delete-fish {color:#fda4af;border-color:#9f4052}
+    #managerStatus {margin-top:12px;color:#6ee7b7}
+    @media(max-width:900px){.studio-grid{grid-template-columns:1fr}.modal{max-height:94dvh}}
+    @media(max-width:520px){.fish-row{grid-template-columns:76px minmax(0,1fr)}.fish-thumb{width:76px}.fish-actions{grid-column:2}.editor-top{flex-wrap:wrap}.hud-bottom{width:96vw;gap:4px}}
+    body.pseudo-fullscreen #app {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="aquariumCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <div class="hud-top">
+      <div class="hud-group">
+        <button class="btn" id="fishCountBadge" title="เปิดเมนูจัดการปลา">🐠 ปลาในตู้: 0 / 30</button>
+        <span class="pill" id="timeLightBadge">🕒 แสง: ตามเวลาจริง</span>
+      </div>
+      <div class="hud-group">
+        <label class="pill" style="gap:6px;">
+          📈 สปีดเกม (โต/เกิดลูก/ย่อย):
+          <select class="mini-select" id="growthSpeedSelect" title="ระดับ 1 หิวและย่อยช้า ระดับ 10 หิวและย่อยเร็ว">
+            <option value="1" selected>Lv.1 ธรรมชาติ</option>
+            <option value="2">Lv.2</option>
+            <option value="3">Lv.3</option>
+            <option value="4">Lv.4</option>
+            <option value="5">Lv.5</option>
+            <option value="6">Lv.6</option>
+            <option value="7">Lv.7</option>
+            <option value="8">Lv.8</option>
+            <option value="9">Lv.9</option>
+            <option value="10">Lv.10 (เร็วสุด)</option>
+          </select>
+        </label>
+        <label class="pill" style="gap:6px;">
+          💡 แสง:
+          <select class="mini-select" id="lightModeSelect">
+            <option value="auto" selected>ตามเวลาจริง</option>
+            <option value="morning">เช้าสดใส</option>
+            <option value="day">กลางวัน</option>
+            <option value="sunset">ยามเย็น</option>
+            <option value="night">กลางคืน</option>
+          </select>
+        </label>
+        <button class="btn" id="eatFishBtn" title="เปิดให้ปลาที่กินปลาจิ๋ว ล่าปลาเลี้ยงที่ขนาดเล็กกว่าตั้งแต่ 2 ระดับ">🐟 กินเพื่อนปลา: ปิด</button>
+        <button class="btn" id="wakeLockBtn" title="ป้องกันหน้าจอดับ">☀️ กันจอดับ</button>
+        <button class="btn" id="fullscreenBtn" title="ขยายเต็มหน้าจอ / ออกจากเต็มจอ">⛶ เต็มจอ</button>
+        <button class="btn" id="liveModeBtn" title="ซ่อนปุ่มทั้งหมดเป็นตู้ปลาจริง">🖼️ ตู้ปลาจริง</button>
+      </div>
+    </div>
+
+    <button id="exitLiveBtn">✕ ออกจากโหมดตู้ปลาจริง</button>
+
+    <!-- Bottom Dock -->
+    <div class="hud-bottom">
+      <button class="btn" id="openStudioBtn">🎨 วาดปลาใหม่</button>
+      <button class="btn" id="manageFishBtn">📋 จัดการปลา</button>
+      <button class="btn active" data-food="floating" title="วางตรงจุดที่คลิก แล้วค่อยลอยขึ้นสู่ผิวน้ำ">🟡 อาหารลอย</button>
+      <button class="btn" data-food="sinking" title="วางตรงจุดที่คลิก แล้วค่อยจมลงพื้นตู้">🟤 อาหารจม</button>
+      <button class="btn" data-food="fry" title="ปลาจิ๋วสำหรับเป็นอาหาร ว่ายน้ำได้">🐟 ปลาจิ๋ว</button>
+      <button class="btn" id="decorModeBtn">🪸 แต่งตู้ปลา</button>
+      <button class="btn" id="clearFoodBtn">🧹 เก็บอาหาร</button>
+      <button class="btn" id="resetTankBtn">🔄 รีเซ็ตตู้</button>
+    </div>
+
+    <section id="decorPanel" aria-label="แต่งตู้ปลา">
+      <div id="decorPlacementBar"><span class="hint" id="decorPlacementHint"></span><button class="btn" id="cancelDecorPlacement">ยกเลิก</button></div>
+      <div class="decor-panel-head"><strong>🪸 แต่งตู้ปลา</strong><button class="btn" id="closeDecorPanel">✕ ปิด</button></div>
+      <div class="hint" id="decorStatus" role="status">เลือกของแต่ง แล้วแตะตำแหน่งในตู้</div>
+      <div class="decor-tabs"><button class="btn active" id="decorCatalogTab">คลังของแต่ง (20)</button><button class="btn" id="decorPlacedTab">ในตู้</button></div>
+      <button class="btn" id="openDecorStudioBtn">🎨 วาดของแต่งเอง</button>
+      <div id="decorCatalog"></div><div id="decorPlacedList" hidden></div>
+      <div class="decor-edit-row"><span class="hint">ขนาด</span><input id="decorScale" type="range" min="35" max="225" step="5" value="100" disabled/><span class="hint" id="decorScaleValue">100%</span><button class="btn" id="removeDecorBtn" disabled>🗑 ลบชิ้นที่เลือก</button></div>
+    </section>
+    <div class="modal-backdrop" id="decorStudioModal">
+      <section class="modal decor-studio-modal" aria-label="วาดของแต่งตู้ปลา">
+        <div class="modal-header"><div><h2 class="modal-title">🎨 วาดของแต่งตู้ปลา</h2><div class="hint">พื้นหลังโปร่งใส วาดเสร็จแล้วบันทึกไว้ใช้ซ้ำในคลัง</div></div><button class="btn" id="closeDecorStudioBtn">✕ ปิด</button></div>
+        <canvas id="decorDrawCanvas" width="520" height="320"></canvas>
+        <div class="tool-row"><button class="btn active" id="decorBrushBtn">🖌 พู่กัน</button><button class="btn" id="decorFillBtn">🪣 เทสี</button><button class="btn" id="decorEraserBtn">ยางลบ</button><button class="btn" id="decorUndoBtn">↩ Undo</button><button class="btn" id="decorRedoBtn">↪ Redo</button><button class="btn" id="decorClearBtn">ล้างภาพ</button></div>
+        <div class="tool-row" id="decorPalette"></div>
+        <div class="tool-row"><label class="hint" for="decorColor">สีเอง</label><input id="decorColor" type="color" value="#22c55e"/><label class="hint" for="decorBrushSize">ขนาดพู่กัน</label><input id="decorBrushSize" type="range" min="2" max="40" value="12"/><span class="hint" id="decorBrushSizeValue">12px</span></div>
+        <div class="tool-row"><select class="form-select" id="decorStampSelect" aria-label="เลือกต้นแบบของแต่ง"></select><button class="btn" id="decorStampBtn">เพิ่มต้นแบบลงภาพ</button></div>
+        <div class="tool-row"><label class="hint" for="decorNameInput">ชื่อของแต่ง</label><input id="decorNameInput" type="text" maxlength="30" placeholder="เช่น ปะการังของฉัน"/><button class="btn active" id="saveDecorDrawingBtn">บันทึกและนำไปวาง</button></div>
+        <div class="food-error" id="decorDrawStatus" role="status"></div>
+      </section>
+    </div>
+    <div class="modal-backdrop" id="fishManagerModal">
+      <section class="modal manager-modal" aria-labelledby="managerTitle">
+        <div class="modal-header"><div><h2 class="modal-title" id="managerTitle">🐠 จัดการปลาในตู้</h2><div class="hint" id="managerCount"></div></div><button class="btn" id="closeManagerBtn">✕ ปิด</button></div>
+        <div id="fishManagerList"></div>
+        <div class="hint" id="managerStatus" role="status"></div>
+      </section>
+    </div>
+    <!-- Drawing & Preset Studio Modal -->
+    <div class="modal-backdrop" id="studioModal">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 class="modal-title">🎨 สตูดิโอสร้างปลา &amp; ผสมร่าง 3 ส่วน (26 แบบต่อส่วน)</h2>
+          <button class="btn" id="closeStudioBtn">✕ ปิด</button>
+        </div>
+
+        <div class="studio-grid">
+          <div class="draw-box">
+            <div class="editor-top"><div><strong>พื้นที่ออกแบบ</strong><div class="hint">เลือกชิ้นส่วน แล้ววาดหรือเลื่อนตำแหน่งได้อิสระ</div></div><div class="editor-presets"><button class="btn random-btn" id="randomFishBtn" title="สุ่มหัว ลำตัว หาง และชื่อปลา">🎲 สุ่มสร้างปลา</button><button class="btn" id="hornbillPresetBtn">🦜 นกเงือก</button></div></div>
+            <div class="tool-row layer-tabs" aria-label="ชิ้นส่วนที่จะวาด">
+              <button class="btn" data-layer="tail">หาง</button><button class="btn active" data-layer="body">ลำตัว</button><button class="btn" data-layer="head">หัว</button>
+              <button class="btn" id="soloLayerBtn">แยกดูส่วนนี้</button>
+            </div>
+            <canvas id="drawCanvas" width="520" height="320"></canvas>
+            <div class="tool-row"><button class="btn" id="toolMove">✥ เลื่อนชิ้นส่วน</button><button class="btn" id="resetLayoutBtn">จัดให้เชื่อมกัน</button><span class="hint" id="layerStatus"></span></div>
+            <div class="tool-row position-tools"><span class="hint">ขยับละเอียด</span><button class="btn" data-nudge="-4,0" aria-label="เลื่อนซ้าย">←</button><button class="btn" data-nudge="4,0" aria-label="เลื่อนขวา">→</button><button class="btn" data-nudge="0,-4" aria-label="เลื่อนขึ้น">↑</button><button class="btn" data-nudge="0,4" aria-label="เลื่อนลง">↓</button><label class="hint" for="customColor">สีเอง</label><input id="customColor" aria-label="เลือกสีเอง" type="color" value="#fb923c"></div>
+            <div class="tool-row">
+              <button class="btn active" id="toolBrush">🖌️ พู่กัน</button>
+              <button class="btn" id="toolFill">🪣 เทสี</button>
+              <button class="btn" id="toolEraser">🧽 ยางลบ</button>
+              <button class="btn" id="undoBtn">↩️ Undo</button>
+              <button class="btn" id="redoBtn">↪️ Redo</button>
+              <button class="btn" id="clearDrawBtn">🗑️ ล้างส่วนนี้</button><button class="btn" id="clearAllDrawBtn">ล้างทั้งตัว</button>
+            </div>
+            <div class="tool-row" id="paletteRow"></div>
+            <div class="tool-row">
+              <span class="hint">ขนาดแปรง:</span>
+              <input type="range" id="brushSizeRange" min="3" max="28" value="10" />
+              <span class="hint" id="brushSizeVal">10px</span>
+              <span class="hint" style="margin-left:auto;">💡 วาดหันหน้าไปทางขวา</span>
+            </div>
+          </div>
+
+          <div class="controls-panel">
+            <div class="field-row">
+              <label>ชื่อปลา:</label>
+              <input type="text" id="fishNameInput" placeholder="เช่น เจ้าทองคำ" maxlength="18" style="width:170px;" />
+            </div>
+
+            <div class="field-row">
+              <label>ขนาดสูงสุดเมื่อโตเต็มวัย:</label>
+              <select class="form-select" id="fishTierSelect">
+                <option value="1">Lv.1 — เล็กจิ๋ว</option>
+                <option value="2">Lv.2 — ขนาดเล็ก</option>
+                <option value="3" selected>Lv.3 — ขนาดกลาง</option>
+                <option value="4">Lv.4 — ขนาดใหญ่</option>
+                <option value="5">Lv.5 — ยักษ์ใหญ่</option>
+              </select>
+            </div>
+
+            <div class="field-row">
+              <label>เพศ:</label>
+              <select class="form-select" id="fishSexSelect">
+                <option value="random">สุ่มเพศ (♂ / ♀)</option>
+                <option value="male">ตัวผู้ (♂)</option>
+                <option value="female">ตัวเมีย (♀)</option>
+              </select>
+            </div>
+
+            <fieldset class="food-field">
+              <legend>ประเภทอาหารที่ปลาตัวนี้กินได้</legend>
+              <div id="studioFoodChoices" class="food-choices"></div>
+              <div class="hint">เลือกได้มากกว่า 1 ประเภท ปลาจะไม่กินอาหารที่ไม่ได้เลือก</div>
+              <div id="studioFoodError" class="food-error" role="status"></div>
+            </fieldset>
+
+            <div class="field-row">
+              <label for="fishSwimSpeedSelect">ความเร็วในการว่าย:</label>
+              <select class="form-select" id="fishSwimSpeedSelect">
+                <option value="1">1 — ช้ามาก</option>
+                <option value="2">2 — ช้า</option>
+                <option value="3" selected>3 — กลาง</option>
+                <option value="4">4 — เร็ว</option>
+                <option value="5">5 — เร็วมาก</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label>อุปนิสัย:</label>
+              <select class="form-select" id="fishTraitSelect">
+                <option value="playful">✨ ขี้เล่น (ว่ายตามนิ้ว)</option>
+                <option value="shy">🌿 ขี้อาย (ชอบหลบหลังของแต่ง)</option>
+                <option value="curious">👀 ขี้สงสัย</option>
+              </select>
+            </div>
+
+            <div class="part-selector">
+              <div class="part-card">
+                <div class="part-card-title">หัว (26 แบบ)</div>
+                <canvas class="part-preview" id="headPreviewCanvas" width="120" height="72"></canvas>
+                <div class="part-name" id="headNameLabel">1. ปลาทอง</div>
+                <div class="part-nav">
+                  <button class="btn" id="prevHeadBtn">◀</button>
+                  <select class="mini-select" id="headSelect" style="width:100%;"></select>
+                  <button class="btn" id="nextHeadBtn">▶</button>
+                </div>
+              </div>
+
+              <div class="part-card">
+                <div class="part-card-title">กลางตัว (26 แบบ)</div>
+                <canvas class="part-preview" id="bodyPreviewCanvas" width="120" height="72"></canvas>
+                <div class="part-name" id="bodyNameLabel">1. ตัวกลม</div>
+                <div class="part-nav">
+                  <button class="btn" id="prevBodyBtn">◀</button>
+                  <select class="mini-select" id="bodySelect" style="width:100%;"></select>
+                  <button class="btn" id="nextBodyBtn">▶</button>
+                </div>
+              </div>
+
+              <div class="part-card">
+                <div class="part-card-title">หาง (26 แบบ)</div>
+                <canvas class="part-preview" id="tailPreviewCanvas" width="120" height="72"></canvas>
+                <div class="part-name" id="tailNameLabel">1. หางพัด</div>
+                <div class="part-nav">
+                  <button class="btn" id="prevTailBtn">◀</button>
+                  <select class="mini-select" id="tailSelect" style="width:100%;"></select>
+                  <button class="btn" id="nextTailBtn">▶</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="tool-row">
+              <button class="btn" id="stampOutlineBtn">✏️ เส้นร่างทั้งตัว</button>
+              <button class="btn" id="stampColorBtn">🎨 ลงสีทั้งตัว</button>
+            </div>
+
+            <div class="hint">เปลี่ยนแบบจากการ์ดเพื่อปรับเฉพาะส่วนนั้น • ปุ่มประทับจะสร้างใหม่ทั้ง 3 ส่วน</div>
+            <div class="tool-row" style="margin-top:6px;">
+              <button class="btn active" id="releaseFishBtn" style="flex:1; justify-content:center; padding:10px; font-size:14px;">
+                🌊 ปล่อยลงตู้ (เกิดเป็นลูกปลา 35% แล้วค่อยโต)
+              </button>
+            </div>
+            <div class="hint">
+              * ปลาที่ปล่อยลงตู้จะเริ่มจากขนาดลูกปลา (35%) เมื่อโตเต็มวัย (100%) และเพศตรงข้ามมาเจอกันจะมีโอกาสเกิดลูกปลาใหม่ (จำกัดสูงสุด 30 ตัว)
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // ==========================================
+      // 1. VIEWPORT ZOOM RESET ON LOAD / ROTATE
+      // ==========================================
+      function resetZoomScale() {
+        const vp = document.querySelector('meta[name="viewport"]');
+        if (vp) {
+          vp.setAttribute(
+            "content",
+            "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+          );
+        }
+        window.scrollTo(0, 0);
+        if (document.body) {
+          document.body.style.zoom = "1";
+        }
+      }
+      window.addEventListener("DOMContentLoaded", resetZoomScale);
+      window.addEventListener("pageshow", resetZoomScale);
+      window.addEventListener("orientationchange", () => setTimeout(resetZoomScale, 150));
+      window.addEventListener("resize", () => setTimeout(resetZoomScale, 150));
+
+      // ==========================================
+      // 2. WEB AUDIO KNOCK SOUND FOR HUNGRY FISH
+      // ==========================================
+      let audioCtx = null;
+      let lastKnockSoundAt = 0;
+
+      function unlockAudio() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+        } catch (_) {}
+      }
+
+      function playKnockSound() {
+        const nowMs = performance.now();
+        if (nowMs - lastKnockSoundAt < 900) return;
+        lastKnockSoundAt = nowMs;
+        try {
+          unlockAudio();
+          if (!audioCtx) return;
+          const t = audioCtx.currentTime;
+          [0, 0.13].forEach((offset, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            const baseFreq = idx === 0 ? 190 : 165;
+            osc.frequency.setValueAtTime(baseFreq, t + offset);
+            osc.frequency.exponentialRampToValueAtTime(62, t + offset + 0.085);
+
+            gain.gain.setValueAtTime(0.001, t + offset);
+            gain.gain.linearRampToValueAtTime(0.28, t + offset + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.095);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t + offset);
+            osc.stop(t + offset + 0.1);
+          });
+        } catch (_) {}
+      }
+
+      // ==========================================
+      // 3. CONSTANTS & 25-PART PRESETS (15 AQUATIC + 10 LAND/WEIRD)
+      // ==========================================
+      const MAX_FISH = 30;
+      const PART_COUNT = 26;
+      const STORAGE_KEY = "kids_aquarium_studio_v5";
+
+      const HEAD_PARTS = [
+        { id: "h01", name: "ปลาทอง", color: "#fb923c" },
+        { id: "h02", name: "ปลาฉลาม", color: "#64748b" },
+        { id: "h03", name: "ปลาการ์ตูน", color: "#f97316" },
+        { id: "h04", name: "ปลากัด", color: "#38bdf8" },
+        { id: "h05", name: "ปลาปักเป้า", color: "#facc15" },
+        { id: "h06", name: "ปลากระเบน", color: "#818cf8" },
+        { id: "h07", name: "ม้าน้ำ", color: "#f472b6" },
+        { id: "h08", name: "ปลาหมึก", color: "#fb7185" },
+        { id: "h09", name: "ปลาโลมา", color: "#38bdf8" },
+        { id: "h10", name: "ปลาวาฬ", color: "#2563eb" },
+        { id: "h11", name: "ปลาสิงโต", color: "#ef4444" },
+        { id: "h12", name: "ปลาคาร์ฟ", color: "#f8fafc" },
+        { id: "h13", name: "ปลาปิรันย่า", color: "#94a3b8" },
+        { id: "h14", name: "ปลาเทวดา", color: "#a78bfa" },
+        { id: "h15", name: "ปลาซากุระ", color: "#fda4af" },
+        // 10 Land / Weird animals
+        { id: "h16", name: "ช้างน้อย", color: "#9ca3af" },
+        { id: "h17", name: "แมวเหมียว", color: "#fdba74" },
+        { id: "h18", name: "สุนัขจิ๋ว", color: "#d97706" },
+        { id: "h19", name: "นกแก้ว", color: "#22c55e" },
+        { id: "h20", name: "กบเขียว", color: "#4ade80" },
+        { id: "h21", name: "กระต่าย", color: "#f1f5f9" },
+        { id: "h22", name: "หมูอู๊ด", color: "#f9a8d4" },
+        { id: "h23", name: "จระเข้", color: "#15803d" },
+        { id: "h24", name: "ไดโนเสาร์", color: "#10b981" },
+        { id: "h25", name: "ยูนิคอร์น", color: "#e879f9" },
+        { id: "h26", name: "นกเงือก", color: "#24272c" }
+      ];
+
+      const BODY_PARTS = [
+        { id: "b01", name: "ตัวกลม", color: "#fb923c" },
+        { id: "b02", name: "ตัวยาวเพรียว", color: "#38bdf8" },
+        { id: "b03", name: "ตัวลายทาง", color: "#f97316" },
+        { id: "b04", name: "ตัวจุดไข่ปลา", color: "#facc15" },
+        { id: "b05", name: "ตัวทรงใบไม้", color: "#34d399" },
+        { id: "b06", name: "ตัวป้อมน่ารัก", color: "#f472b6" },
+        { id: "b07", name: "ตัวครีบยาว", color: "#60a5fa" },
+        { id: "b08", name: "ตัวเกราะเกล็ด", color: "#a78bfa" },
+        { id: "b09", name: "ตัวทรงสามเหลี่ยม", color: "#2dd4bf" },
+        { id: "b10", name: "ตัวเรืองแสง", color: "#22d3ee" },
+        { id: "b11", name: "ตัวหนามน่ารัก", color: "#fb7185" },
+        { id: "b12", name: "ตัวทรงหยดน้ำ", color: "#3b82f6" },
+        { id: "b13", name: "ตัวลายคลื่น", color: "#0ea5e9" },
+        { id: "b14", name: "ตัวพองลม", color: "#fde047" },
+        { id: "b15", name: "ตัวสายรุ้ง", color: "#c084fc" },
+        // 10 Land / Weird animals
+        { id: "b16", name: "ตัวช้าง", color: "#9ca3af" },
+        { id: "b17", name: "ตัวแมว", color: "#fdba74" },
+        { id: "b18", name: "ตัวสุนัข", color: "#d97706" },
+        { id: "b19", name: "ตัวนก", color: "#22c55e" },
+        { id: "b20", name: "ตัวกบ", color: "#4ade80" },
+        { id: "b21", name: "ตัวกระต่าย", color: "#f1f5f9" },
+        { id: "b22", name: "ตัวหมู", color: "#f9a8d4" },
+        { id: "b23", name: "ตัวจระเข้", color: "#15803d" },
+        { id: "b24", name: "ตัวไดโนเสาร์", color: "#10b981" },
+        { id: "b25", name: "ตัวยูนิคอร์น", color: "#e879f9" },
+        { id: "b26", name: "ตัวนกเงือก (ปีกขนจริง)", color: "#25282c" }
+      ];
+
+      const TAIL_PARTS = [
+        { id: "t01", name: "หางพัด", color: "#fb923c" },
+        { id: "t02", name: "หางฉลาม", color: "#64748b" },
+        { id: "t03", name: "หางปลากัดพลิ้ว", color: "#38bdf8" },
+        { id: "t04", name: "หางพระจันทร์เสี้ยว", color: "#facc15" },
+        { id: "t05", name: "หางคู่ฟู", color: "#f472b6" },
+        { id: "t06", name: "หางริบบิ้น", color: "#a78bfa" },
+        { id: "t07", name: "หางใบพาย", color: "#2dd4bf" },
+        { id: "t08", name: "หางแฉก", color: "#fb7185" },
+        { id: "t09", name: "หางพู่", color: "#60a5fa" },
+        { id: "t10", name: "หางโลมา", color: "#0284c7" },
+        { id: "t11", name: "หางใบไม้", color: "#34d399" },
+        { id: "t12", name: "หางขนนกน้ำ", color: "#c084fc" },
+        { id: "t13", name: "หางระฆัง", color: "#fbbf24" },
+        { id: "t14", name: "หางพุ่มไฟ", color: "#f97316" },
+        { id: "t15", name: "หางมุก", color: "#e2e8f0" },
+        // 10 Land / Weird animals
+        { id: "t16", name: "หางช้าง", color: "#9ca3af" },
+        { id: "t17", name: "หางแมว", color: "#fdba74" },
+        { id: "t18", name: "หางสุนัข", color: "#d97706" },
+        { id: "t19", name: "หางนก", color: "#22c55e" },
+        { id: "t20", name: "หางกบ", color: "#4ade80" },
+        { id: "t21", name: "หางกระต่าย", color: "#f1f5f9" },
+        { id: "t22", name: "หางหมูขด", color: "#f9a8d4" },
+        { id: "t23", name: "หางจระเข้", color: "#15803d" },
+        { id: "t24", name: "หางไดโนเสาร์", color: "#10b981" },
+        { id: "t25", name: "หางยูนิคอร์น", color: "#e879f9" },
+        { id: "t26", name: "หางนกเงือก (ขาวคาดดำ)", color: "#eee9db" }
+      ];
+
+      // ==========================================
+      // 4. STATE MANAGEMENT
+      // ==========================================
+      const FOOD_TYPES = [
+        {id:"floating", label:"อาหารลอย", icon:"🟡"},
+        {id:"sinking", label:"อาหารจม", icon:"🟤"},
+        {id:"fry", label:"ปลาจิ๋ว", icon:"🐟"}
+      ];
+      const FOOD_IDS = FOOD_TYPES.map(food=>food.id);
+      const FOOD_SURFACE_Y = 0.15;
+      const FOOD_FLOOR_Y = 0.81;
+      // Internally hunger is 0 (full) to 100 (hungry); the visible gauge counts satiety down from 100.
+      const EAT_HUNGER_THRESHOLD=20;
+      const METABOLISM_RATES=[.18,.28,.42,.60,.84,1.15,1.50,1.95,2.50,3.20];
+      const EMOTIONS={happy:"😊",love:"❤️",hungry:"🍽️",angry:"😠",fierce:"😤",curious:"🤔",fun:"😄",sing:"🎵",digest:"😌",surprised:"😮"};
+      function metabolismRate(){return METABOLISM_RATES[Math.max(0,Math.min(9,Math.round(state.growthSpeed)-1))]||METABOLISM_RATES[0]}
+      function satiety(f){return Math.max(0,Math.min(100,100-f.hunger))}
+      function canFeedNow(f){return f.hunger+1e-9>=EAT_HUNGER_THRESHOLD;}
+      function digestionAmount(f){return (f.digestionQueue||[]).reduce((sum,meal)=>sum+meal.remaining,0);}
+      function setEmotion(f,type,duration=2.4,priority=1){
+        if(f.emotionTimer>0&&f.emotionPriority>priority)return;
+        // Keep the same emotion for a short beat without resetting the timer every frame.
+        if(f.emotion===type&&f.emotionTimer>0&&f.emotionPriority===priority)return;
+        f.emotion=type;f.emotionTimer=duration;f.emotionPriority=priority;f.emotionDelay=3+Math.random()*7;
+      }
+      const SWIM_SPEEDS = [
+        {level:1,label:"ช้ามาก",factor:0.45},
+        {level:2,label:"ช้า",factor:0.70},
+        {level:3,label:"กลาง",factor:1.00},
+        {level:4,label:"เร็ว",factor:1.45},
+        {level:5,label:"เร็วมาก",factor:2.00}
+      ];
+      function normalizeSwimSpeed(value){
+        const n=Number(value);
+        return value===null||value===undefined||value===""||!Number.isFinite(n)?3:Math.max(1,Math.min(5,Math.round(n)));
+      }
+      function swimFactor(fish){return SWIM_SPEEDS[normalizeSwimSpeed(fish.swimSpeed)-1].factor;}
+      function approachValue(value,target,step){
+        return value<target?Math.min(value+step,target):Math.max(value-step,target);
+      }
+      function migrateFoodType(value) {
+        if(value==="pellet") return "sinking";
+        if(value==="flakes") return "floating";
+        return FOOD_IDS.includes(value)?value:"floating";
+      }
+      // V5/V6 saves used a single diet label. Convert it once, then keep exact selected types.
+      function normalizeFoodPreferences(value, legacyDiet) {
+        if(Array.isArray(value)){
+          const selected=FOOD_IDS.filter(type=>value.includes(type));
+          if(selected.length) return selected;
+        }
+        if(legacyDiet==="predator") return ["fry"];
+        if(legacyDiet==="omnivore") return [...FOOD_IDS];
+        return ["floating","sinking"];
+      }
+      function canEatFood(fish,kind) {
+        return FOOD_IDS.includes(kind) && Array.isArray(fish.foodPreferences) && fish.foodPreferences.includes(kind);
+      }
+      const state = {
+        foodType: "floating",
+        eatFriends:false,
+        liveLastInput:0,
+        pendingDecor:null,
+        customDecors:[],
+        growthSpeed: 1, // 1..10 (1 = slowest >=10 feedings/step, 10 = fastest)
+        lightMode: "auto", // auto | morning | day | sunset | night
+        decorMode: false,
+        liveMode: false,
+        wakeLock: null,
+        pointer: { x: null, y: null, active: false },
+        selectedDecorId: null,
+        draggingDecorId: null,
+        dragOffset: { x: 0, y: 0 },
+        fish: [],
+        foods: [],
+        decors: [],
+        effects: [], // { type: 'heart'|'knock'|'bubble', x, y, life, maxLife }
+        bubbles: []
+      };
+
+      function createDefaultDecors() {
+        return [
+          { id: "d1", kind: "plant", x: 0.16, y: 0.82, scale: 1.0 },
+          { id: "d2", kind: "rock", x: 0.42, y: 0.86, scale: 1.0 },
+          { id: "d3", kind: "chest", x: 0.68, y: 0.86, scale: 1.0 },
+          { id: "d4", kind: "coral", x: 0.86, y: 0.82, scale: 1.0 }
+        ];
+      }
+
+      function createFish({
+        name,
+        headIdx = 0,
+        bodyIdx = 0,
+        tailIdx = 0,
+        sizeTier = 3,
+        sex = "random",
+        foodPreferences = null,
+        swimSpeed = 3,
+        diet = null, // legacy input only; no longer a behavior switch
+        trait = "playful",
+        spriteDataUrl = null,
+        startAsBaby = true,
+        x = null,
+        y = null,
+        isOffspring = false
+      }) {
+        const resolvedSex =
+          sex === "random" ? (Math.random() < 0.5 ? "male" : "female") : sex;
+        const tier = Math.max(1, Math.min(5, Number(sizeTier) || 3));
+        const initialGrowth = startAsBaby ? 0.35 : 1.0;
+
+        return {
+          id: "f_" + Math.random().toString(36).slice(2, 9),
+          name: name || "ปลาของฉัน",
+          headIdx: ((headIdx % PART_COUNT) + PART_COUNT) % PART_COUNT,
+          bodyIdx: ((bodyIdx % PART_COUNT) + PART_COUNT) % PART_COUNT,
+          tailIdx: ((tailIdx % PART_COUNT) + PART_COUNT) % PART_COUNT,
+          sizeTier: tier,
+          growth: initialGrowth, // 0.35 -> 1.0
+          feedingsInCurrentStep: 0,
+          hunger: 20, // initial satiety 80%, ready to eat; after a meal it can return to 100%
+          digestionQueue:[],
+          emotion:"",emotionTimer:0,emotionPriority:0,emotionDelay:1+Math.random()*5,
+          sex: resolvedSex,
+          foodPreferences: normalizeFoodPreferences(foodPreferences,diet),
+          swimSpeed: normalizeSwimSpeed(swimSpeed), // per-fish movement level, independent of growth
+          trait, // playful | shy | curious
+          spriteDataUrl,
+          imgCache: null,
+          x: x !== null ? x : 0.2 + Math.random() * 0.6,
+          y: y !== null ? y : 0.25 + Math.random() * 0.45,
+          vx: (Math.random() < 0.5 ? -1 : 1) * (0.06 + Math.random() * 0.05),
+          vy: (Math.random() - 0.5) * 0.03,
+          facing: Math.random() < 0.5 ? 1 : -1,
+          breedCooldown: 6 + Math.random() * 6,
+          isOffspring: !!isOffspring,
+          knockTimer: 0
+        };
+      }
+
+      function createDefaultFish() {
+        return [createFish({
+          name:"นกเงือก",headIdx:25,bodyIdx:25,tailIdx:25,sizeTier:4,sex:"female",
+          foodPreferences:["floating"],swimSpeed:3,trait:"curious",startAsBaby:false,x:0.5,y:0.42
+        })];
+      }
+
+      function saveState() {
+        try {
+          const payload = {
+            foodType: state.foodType,
+            foodSchema: 2,
+            customDecors:state.customDecors,
+            growthSpeed: state.growthSpeed,
+            lightMode: state.lightMode,
+            fish: state.fish.slice(0, MAX_FISH).map((f) => ({
+              id: f.id,
+              name: f.name,
+              headIdx: f.headIdx,
+              bodyIdx: f.bodyIdx,
+              tailIdx: f.tailIdx,
+              sizeTier: f.sizeTier,
+              growth: f.growth,
+              feedingsInCurrentStep: f.feedingsInCurrentStep,
+              hunger: f.hunger,
+              digestionQueue:(f.digestionQueue||[]).map(m=>({remaining:m.remaining})),
+              sex: f.sex,
+              foodPreferences: [...f.foodPreferences],
+              swimSpeed: normalizeSwimSpeed(f.swimSpeed),
+              trait: f.trait,
+              spriteDataUrl: f.spriteDataUrl,
+              x: f.x,
+              y: f.y,
+              vx: f.vx,
+              vy: f.vy,
+              facing: f.facing,
+              breedCooldown: f.breedCooldown,
+              isOffspring: f.isOffspring
+            })),
+            decors: state.decors
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (_) { document.getElementById("managerStatus").textContent="พื้นที่บันทึกเต็มหรือเบราว์เซอร์บล็อกการบันทึก"; return false; }
+        return true;
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            state.fish = createDefaultFish();
+            state.decors = createDefaultDecors();
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          state.foodType = migrateFoodType(parsed.foodType);
+          state.eatFriends=false; // opt-in again after reload; never unexpectedly eat saved pets
+          state.customDecors=Array.isArray(parsed.customDecors)?parsed.customDecors.filter(t=>t&&typeof t.id==="string"&&typeof t.name==="string"&&/^data:image\/png;base64,/.test(t.dataUrl)&&t.width>0&&t.height>0).slice(0,30):[];
+          state.growthSpeed = Math.max(1, Math.min(10, parsed.growthSpeed !== undefined ? Number(parsed.growthSpeed) : 1));
+          state.lightMode = parsed.lightMode || "auto";
+          state.decors = Array.isArray(parsed.decors)
+            ? parsed.decors.filter(d=>d&&typeof d.id==="string"&&(DECOR_PRESETS.some(t=>t.kind===d.kind)||(d.kind==="custom"&&state.customDecors.some(t=>t.id===d.templateId)))).slice(0,60).map(d=>({...d,x:Math.max(.04,Math.min(.96,Number(d.x)||.5)),y:Math.max(.22,Math.min(.93,Number(d.y)||.83)),scale:Math.max(.35,Math.min(2.25,Number(d.scale)||1))}))
+            : createDefaultDecors();
+
+          if (Array.isArray(parsed.fish)) {
+            state.fish = parsed.fish.slice(0, MAX_FISH).map((item) =>
+              createFish({
+                name: item.name,
+                headIdx: item.headIdx,
+                bodyIdx: item.bodyIdx,
+                tailIdx: item.tailIdx,
+                sizeTier: item.sizeTier,
+                sex: item.sex,
+                foodPreferences: item.foodPreferences,
+                swimSpeed: item.swimSpeed,
+                diet: item.diet, // migrate older saves
+                trait: item.trait,
+                spriteDataUrl: item.spriteDataUrl,
+                startAsBaby: false,
+                x: item.x,
+                y: item.y,
+                isOffspring: item.isOffspring
+              })
+            );
+            state.fish.forEach((f, idx) => {
+              const src = parsed.fish[idx];
+              if (src) {
+                if (typeof src.id === "string") f.id = src.id;
+                f.growth = typeof src.growth === "number" ? Math.max(0.35, Math.min(1, src.growth)) : 1;
+                f.feedingsInCurrentStep = Number(src.feedingsInCurrentStep) || 0;
+                f.hunger = typeof src.hunger === "number" ? Math.max(0, Math.min(100, src.hunger)) : 20;
+                f.digestionQueue=Array.isArray(src.digestionQueue)?src.digestionQueue.filter(m=>m&&Number.isFinite(m.remaining)&&m.remaining>0).slice(0,12).map(m=>({remaining:Math.min(60,m.remaining)})):[];
+                f.vx = typeof src.vx === "number" ? src.vx : f.vx;
+                f.vy = typeof src.vy === "number" ? src.vy : f.vy;
+                f.facing = src.facing === -1 ? -1 : 1;
+                f.breedCooldown = typeof src.breedCooldown === "number" ? src.breedCooldown : 6;
+              }
+            });
+          } else {
+            state.fish = createDefaultFish();
+          }
+        } catch (_) {
+          state.fish = createDefaultFish();
+          state.decors = createDefaultDecors();
+        }
+      }
+
+      // ==========================================
+      // 5. AQUARIUM CANVAS RENDERING & SIMULATION
+      // ==========================================
+      const canvas = document.getElementById("aquariumCanvas");
+      const ctx = canvas.getContext("2d");
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      // Seed ambient bubbles
+      for (let i = 0; i < 18; i++) {
+        state.bubbles.push({
+          x: Math.random(),
+          y: Math.random(),
+          r: 2 + Math.random() * 4.5,
+          speed: 0.03 + Math.random() * 0.05,
+          wobble: Math.random() * Math.PI * 2
+        });
+      }
+
+      function getEffectiveLightTheme() {
+        if (state.lightMode !== "auto") return state.lightMode;
+        const hour = new Date().getHours();
+        if (hour >= 6 && hour < 10) return "morning";
+        if (hour >= 10 && hour < 17) return "day";
+        if (hour >= 17 && hour < 20) return "sunset";
+        return "night";
+      }
+
+      function drawAquariumBackground(w, h, timeSec) {
+        const theme = getEffectiveLightTheme();
+        const palettes = {
+          morning: ["#0e4a6e", "#082f49", "#d9c59e"],
+          day: ["#0369a1", "#083344", "#e2cfa5"],
+          sunset: ["#7c2d12", "#2e1065", "#c28f6b"],
+          night: ["#040b18", "#07172d", "#334155"]
+        };
+        const pal = palettes[theme] || palettes.day;
+
+        const grad = ctx.createLinearGradient(0, 0, 0, h * 0.86);
+        grad.addColorStop(0, pal[0]);
+        grad.addColorStop(1, pal[1]);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Soft light rays from top
+        ctx.save();
+        ctx.globalAlpha = theme === "night" ? 0.07 : 0.14;
+        ctx.fillStyle = theme === "sunset" ? "#fdba74" : "#bae6fd";
+        for (let i = 0; i < 4; i++) {
+          const rx = w * (0.15 + i * 0.22) + Math.sin(timeSec * 0.5 + i) * 18;
+          ctx.beginPath();
+          ctx.moveTo(rx, 0);
+          ctx.lineTo(rx + 65, 0);
+          ctx.lineTo(rx + 150, h * 0.84);
+          ctx.lineTo(rx + 45, h * 0.84);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Sand floor
+        const sandTop = h * 0.84;
+        const sandGrad = ctx.createLinearGradient(0, sandTop, 0, h);
+        sandGrad.addColorStop(0, pal[2]);
+        sandGrad.addColorStop(1, "#785a3c");
+        ctx.fillStyle = sandGrad;
+        ctx.fillRect(0, sandTop, w, h - sandTop);
+
+        // Ambient bubbles
+        ctx.save();
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.55)";
+        ctx.lineWidth = 1.2;
+        state.bubbles.forEach((b) => {
+          b.y -= b.speed * 0.016;
+          b.x += Math.sin(timeSec * 2 + b.wobble) * 0.0005;
+          if (b.y < 0.04) {
+            b.y = 0.82;
+            b.x = Math.random();
+          }
+          ctx.beginPath();
+          ctx.arc(b.x * w, b.y * h, b.r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // Twenty locally painted decor assets. Each asset shares an anchor at its base.
+      const DECOR_PRESETS=[
+        ["plant","สาหร่ายเคลป์"],["rock","ก้อนหิน"],["chest","หีบสมบัติ"],["coral","ปะการังกิ่ง"],
+        ["anubias","ไม้น้ำใบกว้าง"],["grass","หญ้าน้ำ"],["redplant","สาหร่ายแดง"],["fan","ปะการังพัด"],
+        ["sponge","ฟองน้ำทะเล"],["anemone","ดอกไม้ทะเล"],["shell","เปลือกหอย"],["starfish","ดาวทะเล"],
+        ["driftwood","ขอนไม้"],["cave","ถ้ำหิน"],["ship","เรืออับปาง"],["castle","ปราสาทจิ๋ว"],
+        ["pot","ไหโบราณ"],["crystal","ผลึกคริสตัล"],["arch","ซุ้มโบราณ"],["lantern","ตะเกียงใต้ทะเล"]
+      ].map(([kind,name])=>({kind,name}));
+      const DECOR_ART_CACHE=new Map(), CUSTOM_DECOR_CACHE=new Map();
+      function decorAsset(kind){
+        if(DECOR_ART_CACHE.has(kind))return DECOR_ART_CACHE.get(kind);
+        const cv=document.createElement("canvas");cv.width=280;cv.height=248;
+        const c=cv.getContext("2d");c.scale(2,2);c.translate(70,112);paintDecor(c,kind);
+        DECOR_ART_CACHE.set(kind,cv);return cv;
+      }
+      function paintDecor(c,kind){
+        c.save();c.lineCap="round";c.lineJoin="round";
+        function shape(path,col,edge="#263748",lw=1){
+          const p=new Path2D(path);c.fillStyle=shade(c,col,-110,10);c.strokeStyle=edge;c.lineWidth=lw;c.fill(p);c.stroke(p);return p;
+        }
+        function line(path,col,lw=1){c.strokeStyle=col;c.lineWidth=lw;c.stroke(new Path2D(path))}
+        function el(x,y,rx,ry,col,edge=null){c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=shade(c,col,y-ry,y+ry);c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=.8;c.stroke()}}
+        function leaf(x,y,tx,ty,col){
+          let mx=(x+tx)/2,my=(y+ty)/2;
+          shape(`M${x} ${y} Q${mx-15} ${my-9} ${tx} ${ty} Q${mx+12} ${my+12} ${x} ${y} Z`,col,"#245c4b",.65);
+          line(`M${x} ${y} Q${mx} ${my} ${tx} ${ty}`,"rgba(201,246,199,.5)",.75);
+        }
+        if(["plant","anubias","grass","redplant"].includes(kind)){
+          el(0,2,35,6,"#435f4d");
+          if(kind==="plant"){for(let i=0;i<7;i++){const x=-24+i*8,y=-62-(i%3)*17,tx=x+(i%2?16:-15);
+            shape(`M${x-4} 0 C${x-14} -27 ${tx+12} -43 ${tx} ${y} C${tx+6} -25 ${x+11} -12 ${x+4} 0 Z`,i%2?"#418d4b":"#2f9c6a","#285f42",.7);}}
+          if(kind==="anubias"){for(let i=0;i<9;i++){let tx=(i-4)*11,ty=-24-Math.sin((i+1)*.38)*57;line(`M0 0 Q${tx/2} -20 ${tx} ${ty+7}`,"#316444",2);leaf(tx*.35,ty+25,tx,ty,i%2?"#3f9b67":"#79b957");}}
+          if(kind==="grass"){for(let i=0;i<17;i++){let x=(i-8)*3.7,tx=x+(i%2?-21:17),y=-36-(i%7)*7;shape(`M${x} 2 Q${x-4} -26 ${tx} ${y} Q${x+8} -32 ${x+3} 2 Z`,i%3===0?"#90bc55":"#429a68","#296541",.5);}}
+          if(kind==="redplant"){for(let i=0;i<7;i++){let x=(i-3)*9,y=-50-(i%3)*20;line(`M${x/3} 2 Q${x+3} -32 ${x} ${y}`,"#94476e",2.7);for(let j=0;j<4;j++){let yy=-13-j*13;leaf(x*.7,yy,x+(j%2?16:-15),yy-11,j%2?"#d7748f":"#a63b70");}}}
+        }else if(kind==="rock"||kind==="cave"){
+          if(kind==="rock"){shape("M-53 3 L-44 -24 -26 -49 5 -59 34 -41 53 -7 44 5 Z","#78848d");shape("M-44 -24 L-26 -49 5 -59 -6 -26 -30 -10 Z","#a5a8a2");shape("M-6 -26 L5 -59 34 -41 53 -7 13 -15 Z","#596775");}
+          else{shape("M-58 6 L-55 -31 -38 -62 -12 -82 22 -78 49 -49 58 5 24 6 C24 -39 -22 -47 -24 6 Z","#777b76");shape("M-24 6 Q-20 -51 8 -33 Q29 -22 24 6 Z","#192c35");shape("M-55 -31 -38 -62 -12 -82 2 -54 -29 -32 Z","#9a9f91");}
+          for(let i=0;i<7;i++){const x=-40+i*12,y=-9-(i%3)*9;line(`M${x} ${y} l7 -3 7 4`,"#485d65",.8);}
+          el(-31,-2,15,4,"#557e5c");
+        }else if(kind==="chest"){
+          shape("M-43 -37 L-41 2 42 2 43 -37 Z","#905027");
+          shape("M-45 -37 Q-38 -66 -14 -64 L27 -64 Q40 -58 46 -38 Z","#b87335");
+          for(let i=0;i<5;i++)line(`M${-38+i*18} -36 l0 36`,"#5b3825",1.8);
+          shape("M-44 -39 H45 V-31 H-44 Z","#e1b247");
+          for(const x of [-33,28])shape(`M${x} -62 h7 v64 h-7 Z`,"#d5a248","#755f31");
+          shape("M-8 -32 H8 L11 -16 -10 -16 Z","#e9c86a");el(0,-24,2.3,3.4,"#493c33");
+        }else if(kind==="coral"||kind==="fan"){
+          el(0,2,36,7,"#605b5d");
+          if(kind==="coral"){const colors=["#cf737b","#ef9c89","#ed8692"];
+            for(let i=0;i<7;i++){let x=-31+i*10,y=-42-(i%4)*13;line(`M${x*.3} 2 Q${x} -29 ${x} ${y}`,colors[i%3],7);line(`M${x} ${y+18} Q${x+12} ${y+5} ${x+(i%2?16:-16)} ${y-4}`,colors[(i+1)%3],5);}}
+          else{for(let i=0;i<13;i++){const x=-56+i*9.3,y=-32-Math.sin(i*Math.PI/12)*63;
+            line(`M0 0 Q${x*.35} -35 ${x} ${y}`,"#dc9a78",2.8);for(let j=1;j<4;j++){let yy=y*j/4;line(`M${x*j/5} ${yy} l${x*.1+6} -10`,"#efb08c",1);}}
+            for(let j=0;j<5;j++)line(`M${-46+j*7} ${-30-j*12} Q0 ${-60-j*12} ${46-j*7} ${-30-j*12}`,"#db916f",1);}
+        }else if(kind==="sponge"){
+          for(let i=0;i<7;i++){const x=-40+i*13,y=-23-(i%3)*24,w=9+(i%2)*3;
+            shape(`M${x-w} 1 Q${x-w-5} ${y/2} ${x-w} ${y} Q${x} ${y-9} ${x+w} ${y} Q${x+w+3} ${y/2} ${x+w} 3 Z`,i%2?"#b07dd3":"#dfb064");
+            el(x,y,w,5,"#47364d","#ae8aad");for(let j=0;j<3;j++)el(x-4,y+12+j*8,1.5,1.3,"#966a92");}
+        }else if(kind==="anemone"){
+          el(0,1,36,8,"#796a88");shape("M-21 0 C-23 -22 -10 -38 0 -38 C12 -40 24 -22 21 0 Z","#c18b9b");
+          for(let i=0;i<13;i++){let x=(i-6)*7,tx=x*1.35,y=-28-(i%4)*12;line(`M${x*.35} -25 Q${x} -36 ${tx} ${y}`,i%2?"#e8b57b":"#ed9caa",5);el(tx,y,3,3,i%2?"#f4df95":"#f7becb");}
+        }else if(kind==="shell"){
+          shape("M-55 -2 Q-62 -23 -48 -45 Q-30 -68 0 -51 Q30 -68 48 -45 Q62 -23 55 -2 Q0 14 -55 -2 Z","#dfac89");
+          for(let i=0;i<11;i++){let x=-48+i*9.6,y=-41-Math.sin(i*Math.PI/10)*15;line(`M0 4 Q${x*.35} -23 ${x} ${y}`,"#f4d1b0",2.3);}
+          el(0,-2,13,4,"#a56e64");
+        }else if(kind==="starfish"){
+          let path="";for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,r=i%2?16:43;let x=Math.cos(a)*r,y=-36+Math.sin(a)*r;path+=(i?" L":"M")+x+" "+y;}shape(path+" Z","#dc7853","#8d4d3b");
+          for(let i=0;i<5;i++){let a=-Math.PI/2+i*Math.PI*2/5;for(let j=1;j<5;j++)el(Math.cos(a)*j*7,-36+Math.sin(a)*j*7,1.9,1.9,"#f5b081");}el(0,-36,5,5,"#bd6046");
+        }else if(kind==="driftwood"){
+          shape("M-57 4 Q-35 -20 -15 -22 L-29 -55 -14 -59 6 -24 27 -41 38 -64 49 -59 37 -27 57 -4 Q27 8 -57 4 Z","#926e4c");
+          for(let i=0;i<6;i++)line(`M${-37+i*11} 0 Q${-9+i*5} -12 ${-17+i*10} -31`,"#634e37",1.5);
+          for(let i=0;i<5;i++)leaf(18+i*6,-8,9+i*8,-25-(i%2)*7,"#64936b");
+        }else if(kind==="ship"){
+          shape("M-61 -26 L-46 -8 -28 2 42 2 60 -23 Q23 -15 -61 -26 Z","#866245");
+          shape("M-49 -27 L-28 -50 -5 -48 -2 -25 Z","#aa8558");
+          line("M0 -20 L-7 -92","#b99567",4);line("M-8 -86 L38 -69 -8 -60","#b99567",2);
+          shape("M-7 -87 L37 -69 8 -65 12 -53 -7 -58 Z","#b8b0a0","#6b716c");
+          for(let i=0;i<5;i++)el(-28+i*15,-16,4,4,"#35454d","#ad8258");
+          line("M-48 -5 L39 -1","#564734",2);
+        }else if(kind==="castle"){
+          shape("M-50 4 V-58 H-37 V-68 H-25 V-58 H-17 V-37 H18 V-80 H27 V-91 H39 V-80 H50 V4 Z","#8c9ba0");
+          shape("M-11 4 V-17 Q0 -37 11 -17 V4 Z","#293d47");
+          for(let i=0;i<5;i++)line(`M-47 ${-8-i*11} H-20 M22 ${-8-i*11} H48`,"#65747c",1);
+          shape("M-39 -40 Q-34 -49 -29 -40 V-30 H-39 Z","#314854");shape("M29 -64 Q34 -73 40 -64 V-55 H29 Z","#314854");
+        }else if(kind==="pot"){
+          shape("M-13 -84 H13 L13 -63 Q42 -54 40 -25 Q34 -4 15 5 H-15 Q-38 -5 -40 -25 Q-42 -54 -13 -63 Z","#bd8465");
+          el(0,-84,15,5,"#533e39","#c19270");line("M-15 -61 Q-45 -71 -46 -46 Q-46 -30 -33 -29 M15 -61 Q45 -71 46 -46 Q46 -30 33 -29","#a46a53",5);
+          for(let j=0;j<3;j++)line(`M-35 ${-42+j*10} Q0 ${-33+j*10} 35 ${-42+j*10}`,"#e2b383",2.3);
+        }else if(kind==="crystal"){
+          const colors=["#66bacb","#82d5d8","#7f98d8","#b6a1e3"];for(let i=0;i<6;i++){let x=-43+i*17,y=-43-(i%3)*22;shape(`M${x-10} 2 L${x-9} ${y+15} ${x} ${y} ${x+10} ${y+17} ${x+10} 2 Z`,colors[i%4],"#497b92");shape(`M${x} ${y} L${x} 2 ${x+10} 2 ${x+10} ${y+17} Z`,"#578fa8","#497b92",.6);line(`M${x-5} ${y+12} l0 17`,"#e3faf7",1.4);}
+        }else if(kind==="arch"){
+          shape("M-51 4 L-48 -48 Q-30 -92 0 -94 Q35 -91 48 -50 L51 4 29 4 27 -43 Q18 -69 0 -70 Q-22 -69 -27 -43 L-29 4 Z","#858e82");
+          for(let i=0;i<5;i++){let a=Math.PI+i*Math.PI/4,x=Math.cos(a)*37,y=-48+Math.sin(a)*37;line(`M${x} ${y} l${Math.cos(a)*13} ${Math.sin(a)*12}`,"#556965",1.8);}
+          for(let i=0;i<4;i++)leaf(-44,-7-i*10,-54+i*7,-20-i*10,"#619769");
+        }else if(kind==="lantern"){
+          el(0,4,37,5,"#415064");shape("M-31 3 H31 L27 -9 H-27 Z","#80918d");
+          shape("M-23 -62 H23 L28 -10 H-28 Z","#a4b3a3","#51666d");
+          shape("M-16 -57 H16 L19 -15 H-19 Z","#e6d391","#807d59");
+          line("M0 -60 V-12 M-22 -35 H22","#63737a",2);
+          shape("M-32 -62 Q-16 -82 0 -87 Q16 -82 32 -62 Z","#647c82");
+          line("M-7 -87 Q-7 -100 0 -100 Q7 -100 7 -87","#8faaa6",3);
+        }
+        c.restore();
+      }
+      function getDecorationName(d){
+        if(d.kind==="custom")return state.customDecors.find(t=>t.id===d.templateId)?.name||"ของแต่งที่วาดเอง";
+        return DECOR_PRESETS.find(t=>t.kind===d.kind)?.name||"ของแต่ง";
+      }
+      function CUSTOM_IMAGE(t,onReady){
+        if(!t)return null;
+        let img=CUSTOM_DECOR_CACHE.get(t.id);
+        if(!img){img=new Image();CUSTOM_DECOR_CACHE.set(t.id,img);img.src=t.dataUrl;}
+        if(onReady&&!img.complete)img.addEventListener("load",onReady,{once:true});
+        return img;
+      }
+      function decorImage(d,onReady){
+        if(d.kind==="custom")return CUSTOM_IMAGE(state.customDecors.find(t=>t.id===d.templateId),onReady);
+        return decorAsset(d.kind);
+      }
+      function decorDrawSize(d){
+        if(d.kind!=="custom")return {w:140,h:124,base:112};
+        const t=state.customDecors.find(x=>x.id===d.templateId);const ratio=t?Math.max(.08,Math.min(12,t.width/t.height)):1;
+        let w=Math.min(140,112*ratio),h=w/ratio;return {w,h,base:h-2};
+      }
+      function drawDecorItem(d,w,h,timeSec){
+        const size=decorDrawSize(d),s=(d.scale||1)*Math.min(w,h)*.0016;
+        const img=decorImage(d);if(!img)return;
+        ctx.save();ctx.translate(d.x*w,d.y*h);ctx.scale(s,s);
+        if(d.kind!=="custom"||(img.complete&&img.naturalWidth>0))ctx.drawImage(img,-size.w/2,-size.base,size.w,size.h);
+        if(state.decorMode&&state.selectedDecorId===d.id){ctx.strokeStyle="#7dd3fc";ctx.lineWidth=1.8;ctx.setLineDash([5,4]);ctx.strokeRect(-size.w/2-2,-size.base-2,size.w+4,size.h+4);}
+        ctx.restore();
+      }
+      function hitDecor(pt,w,h){
+        for(let i=state.decors.length-1;i>=0;i--){
+          const d=state.decors[i],s=(d.scale||1)*Math.min(w,h)*.0016,z=decorDrawSize(d);
+          const x=(pt.x-d.x)*w/s,y=(pt.y-d.y)*h/s;
+          if(Math.abs(x)<=z.w/2+4&&y>=-z.base-4&&y<=z.h-z.base+5)return d;
+        }
+        return null;
+      }
+
+      // Hand-designed species anatomy. All artwork is rendered locally, with no image dependencies.
+      function tint(hex, amount) {
+        const m = /^#([0-9a-f]{6})$/i.exec(hex);
+        if(!m) return hex;
+        const n=parseInt(m[1],16), channels=[n>>16,(n>>8)&255,n&255];
+        return '#'+channels.map(v=>Math.max(0,Math.min(255,Math.round(v+(amount>=0?(255-v)*amount:v*amount)))).toString(16).padStart(2,'0')).join('');
+      }
+      function shade(c, color, y0=23,y1=78) {
+        const g=c.createLinearGradient(0,y0,0,y1);
+        g.addColorStop(0,tint(color,.46));g.addColorStop(.26,color);g.addColorStop(.64,tint(color,-.13));g.addColorStop(1,tint(color,-.50));return g;
+      }
+      function detailedHead(c,idx,color,outlineOnly){
+        if(idx===18||idx===25)return false;
+        c.save();c.lineCap="round";c.lineJoin="round";
+        const draw=(d,col,stroke="#23313b",lw=.95)=>{
+          const p=new Path2D(d);if(!outlineOnly){c.fillStyle=shade(c,col,12,80);c.fill(p);}
+          c.strokeStyle=outlineOnly?"#273647":stroke;c.lineWidth=outlineOnly?1.65:lw;c.stroke(p);return p;
+        };
+        const line=(d,col,lw=.85)=>{c.strokeStyle=outlineOnly?"#425263":col;c.lineWidth=lw;c.stroke(new Path2D(d));};
+        const dot=(x,y,r,col)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=col;c.fill();};
+        const eye=(x,y,r,iris="#b99549",pupilShape="round")=>{
+          c.beginPath();c.ellipse(x,y,r,r*.91,-.16,0,Math.PI*2);if(!outlineOnly){c.fillStyle="#f1e5bd";c.fill();}
+          c.strokeStyle="#27323a";c.lineWidth=.8;c.stroke();if(outlineOnly)return;
+          dot(x+.2,y,r*.74,iris);
+          c.beginPath();c.ellipse(x+.55,y,pupilShape==="slit"?r*.27:r*.50,r*.58,0,0,Math.PI*2);c.fillStyle="#101b20";c.fill();
+          dot(x+r*.30,y-r*.28,r*.21,"#fffdf3");
+        };
+        const aquatic={
+          0:{d:"M20 34 Q34 25 51 29 C68 30 78 42 79 49 Q85 52 80 56 Q76 66 57 70 Q39 76 20 65 Z",e:[64,43,5]},
+          1:{d:"M18 36 Q36 34 50 38 C65 38 79 43 89 49 L76 54 Q72 65 51 64 L18 60 Z",e:[69,46,3.8]},
+          2:{d:"M19 31 C35 26 54 27 65 33 Q78 42 80 51 Q78 65 60 70 Q36 76 19 65 Z",e:[67,43,5]},
+          3:{d:"M17 35 Q35 29 55 36 Q71 40 83 48 L80 53 Q71 62 53 66 Q35 68 17 62 Z",e:[66,45,4.4]},
+          4:{d:"M17 33 C36 18 65 22 76 42 Q86 43 84 51 Q85 59 76 58 C67 75 38 82 17 65 Z",e:[64,43,5.6]},
+          5:{d:"M13 42 Q32 30 49 36 Q68 40 87 51 Q74 61 51 62 Q25 61 13 56 Z",e:[62,42,4.4]},
+          6:{d:"M24 73 Q34 58 27 48 L28 37 L23 31 L34 28 L38 17 L45 30 Q62 29 67 44 L89 48 L88 57 L65 57 Q56 66 47 65 L42 76 Z",e:[58,40,4.6]},
+          7:{d:"M17 64 C14 39 26 22 51 23 C70 23 81 40 80 63 Q69 75 44 73 Z",e:[64,50,6]},
+          8:{d:"M18 39 Q34 25 55 34 Q68 39 69 48 L88 52 Q91 55 85 58 L65 57 Q50 68 18 62 Z",e:[62,44,3.7]},
+          9:{d:"M14 31 Q35 24 57 28 C79 29 87 44 86 57 Q76 74 50 73 L18 65 Z",e:[70,48,4]},
+          10:{d:"M18 35 Q38 23 59 31 L76 43 L79 50 L74 57 L80 61 Q60 74 19 66 Z",e:[64,42,4.7]},
+          11:{d:"M16 35 Q33 25 52 32 Q73 34 82 48 Q88 52 82 58 Q68 70 48 70 L16 62 Z",e:[67,43,4.4]},
+          12:{d:"M18 30 Q39 23 59 33 L81 44 L74 52 L84 57 Q77 70 60 73 Q38 72 18 64 Z",e:[63,42,4.7]},
+          13:{d:"M17 27 Q43 28 59 39 L86 49 L81 55 Q58 65 18 73 Z",e:[65,45,4.4]},
+          14:{d:"M18 32 Q39 23 60 32 Q80 42 80 52 Q77 66 61 72 Q40 76 18 65 Z",e:[65,44,5]}
+        };
+        if(idx<15){
+          const a=aquatic[idx],p=draw(a.d,color);
+          if(!outlineOnly){
+            c.save();c.clip(p);
+            const belly=c.createLinearGradient(0,41,0,80);belly.addColorStop(0,"rgba(255,255,255,0)");belly.addColorStop(.7,"rgba(255,244,215,.58)");belly.addColorStop(1,"rgba(255,255,255,.85)");
+            c.fillStyle=belly;c.fillRect(10,39,90,43);
+            if(idx===2||idx===10){
+              c.fillStyle=idx===2?"#f5eade":"#e5c4a3";
+              const bars=idx===2?[42]:[30,45,59];
+              for(const x of bars){c.beginPath();c.moveTo(x-3,20);c.quadraticCurveTo(x+8,44,x+1,78);c.lineTo(x+8,78);c.quadraticCurveTo(x+15,45,x+3,20);c.closePath();c.fill();}
+            }
+            if(idx===4||idx===14){
+              for(let j=0;j<4;j++)for(let i=0;i<6;i++)dot(26+i*8+(j%2)*3,33+j*9,idx===4?1.4:.9,tint(color,-.28));
+            }
+            if(idx===11){c.fillStyle="#ce6239";c.beginPath();c.ellipse(43,34,14,7,-.22,0,Math.PI*2);c.fill();}
+            c.restore();
+            if(![5,7,8,9].includes(idx)){
+              line("M43 37 Q35 49 45 62",tint(color,-.42),1.35);
+              line("M45 38 Q39 50 47 58",tint(color,.48),.8);
+            }
+          }
+          if(idx===1){for(let i=0;i<4;i++)line("M"+(35+i*4)+" 44 q -2 5 0 10","#334957",.95);}
+          if(idx===6){line("M69 51 L88 52","#74466b",1.05);}
+          else if(idx===12){line("M67 53 L80 54 L75 57","#542f2e",1.2);if(!outlineOnly){for(let j=0;j<3;j++)draw("M"+(68+j*4)+" 53 l 2 3 l 2 -3 Z","#fff5dc","#666",.4);}}
+          else if(idx===7){line("M64 60 q 4 2 8 0","#8e6170",.8);}
+          else if(idx!==5){line("M74 54 Q78 56 81 54",tint(color,-.45),1.05);}
+          if(idx===11){line("M79 56 Q90 60 84 65","#8a5540",1.05);line("M77 58 Q84 66 79 69","#8a5540",.9);}
+          if(idx===10){for(let i=0;i<6;i++){const x=24+i*5;line("M"+x+" 33 l "+(-6+i)+" -13","#9e4c37",1.65);}}
+          eye(...a.e,idx===1||idx===8||idx===9?"#829394":"#bba45c");
+          if(!outlineOnly)dot(a.e[0]+7,a.e[1]+4,.75,tint(color,-.4));
+        }else{
+          // Profiles have real ears, snouts, jaws and brows, rather than a generic circle.
+          const land={
+            15:{d:"M17 33 Q39 20 56 27 Q70 30 76 45 Q83 50 81 69 Q79 79 88 73 L92 77 Q83 87 76 81 Q72 77 72 62 L61 59 Q54 74 24 66 Z",e:[65,42,3.9]},
+            16:{d:"M21 38 L24 14 L40 28 Q52 22 63 32 L73 21 L73 43 Q82 46 84 53 Q80 65 65 69 Q39 76 21 61 Z",e:[65,43,4.6]},
+            17:{d:"M19 34 Q40 19 58 28 Q69 34 71 44 L85 48 Q87 60 71 64 L60 69 Q40 75 19 63 Z",e:[65,43,4.1]},
+            19:{d:"M17 41 Q31 26 48 34 Q58 22 68 35 Q79 37 76 47 L89 53 Q78 66 53 65 Q35 72 17 60 Z",e:[66,37,6.5]},
+            20:{d:"M27 47 C20 34 25 18 30 9 Q38 5 41 16 L43 35 Q47 32 48 27 Q46 11 54 6 Q64 12 62 37 Q74 40 81 53 Q80 64 63 70 Q35 78 20 63 Z",e:[66,48,4.5]},
+            21:{d:"M19 32 Q34 20 49 29 L58 20 L64 36 Q72 39 76 48 L88 48 L90 59 L76 66 Q50 79 19 64 Z",e:[66,44,4.1]},
+            22:{d:"M16 34 Q33 30 53 37 Q61 30 68 39 L91 43 L96 53 L89 60 L57 61 L42 68 L16 60 Z",e:[65,40,3.9]},
+            23:{d:"M18 36 Q31 19 46 22 Q60 24 70 33 L87 42 L88 53 L80 61 L55 65 Q44 73 18 63 Z",e:[64,38,4.4]},
+            24:{d:"M18 62 Q29 47 29 31 L29 14 L45 27 Q59 27 65 39 L79 51 Q87 61 75 68 L55 62 L40 76 Z",e:[59,42,4.6]}
+          };
+          const a=land[idx];if(!a){c.restore();return false;}
+          const p=draw(a.d,color);
+          if(idx===15){draw("M29 32 Q14 22 13 43 Q11 61 31 65 Q44 60 43 47 Q41 37 29 32 Z",tint(color,-.12));line("M20 37 Q15 51 29 59",tint(color,.36),1.1);draw("M65 56 Q75 64 75 53 Q77 67 68 66 Z","#f6e8c7");}
+          if(idx===16){draw("M27 21 L30 34 L37 31 Z","#c68f83");draw("M69 27 L65 37 L71 39 Z","#c68f83");draw("M70 49 Q77 45 83 52 Q79 56 74 56 Z","#e2b0a8");for(let i=0;i<3;i++)line("M74 "+(56+i*2)+" l -16 "+(-3+i*3),"#876c52",.6);}
+          if(idx===17){draw("M35 27 Q19 22 17 38 Q15 63 31 67 Q43 58 39 38 Z",tint(color,-.36));draw("M79 46 Q89 46 85 54 L78 53 Z","#332e2c");line("M74 59 Q79 61 84 57","#583b21");}
+          if(idx===20){draw("M31 15 Q37 12 37 31 L34 39 Q29 27 31 15 Z","#d9b0af");draw("M52 14 Q57 11 57 30 L54 38 Z","#d9b0af");draw("M74 51 L82 53 L76 57 Z","#ca9a9c");}
+          if(idx===21){draw("M77 48 Q91 45 91 54 Q91 64 77 64 Q72 56 77 48 Z","#e7a1a8");if(!outlineOnly){dot(82,54,1.5,"#974958");dot(87,54,1.5,"#974958");}}
+          if(idx===22||idx===23){line("M59 52 Q77 53 94 53","#394c31",1.3);for(let i=0;i<5;i++)draw("M"+(65+i*5)+" 52 l 2 4 l 2 -4 Z","#e9ecd1","#465039",.45);}
+          if(idx===24){draw("M52 33 L74 7 L61 37 Z","#e6bf6c");for(let i=0;i<4;i++)line("M"+(57+i*4)+" "+(26-i*4)+" l 5 3","#937746",.6);}
+          if(!outlineOnly&&idx!==15&&idx!==21&&idx!==19){c.save();c.clip(p);for(let j=0;j<3;j++)for(let i=0;i<7;i++){let x=22+i*6,y=39+j*9;line("M"+x+" "+y+" q 3 2 5 1",tint(color,-.22),.48);}c.restore();}
+          eye(...a.e,idx===16||idx===22?"#c5b454":"#977549",idx===16||idx===22?"slit":"round");
+        }
+        c.restore();return true;
+      }
+
+      function detailAnimal(c,slot,idx,color,outlineOnly){
+        const isBird=idx===18||idx===25;
+        // Bird parts and distinctly shaped land-animal bodies/tails.
+        if(!isBird && !(idx>=15 && idx<=24 && slot!=="head"))return false;
+        const horn=idx===25;
+        c.save();c.lineJoin='round';c.lineCap='round';
+        const shape=(d,col,edge="#172b36",lw=1.05)=>{
+          const p=new Path2D(d);
+          if(!outlineOnly){c.fillStyle=shade(c,col,12,88);c.fill(p);}
+          c.strokeStyle=outlineOnly?'#253649':edge;c.lineWidth=outlineOnly?1.65:lw;c.stroke(p);return p;
+        };
+        const line=(d,col,lw=.8)=>{c.strokeStyle=outlineOnly?'#536171':col;c.lineWidth=lw;c.stroke(new Path2D(d));};
+        const ellipse=(x,y,rx,ry,fill,edge='#192831')=>{c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);if(!outlineOnly){c.fillStyle=fill;c.fill()}c.strokeStyle=edge;c.lineWidth=1;c.stroke()};
+        if(isBird&&slot==="head"){
+          if(horn){
+            // Great hornbill: creamy neck, black crown, large golden casque and curved ivory bill.
+            shape('M21 73 C32 60 27 51 28 38 C29 21 43 14 56 20 C67 23 68 39 64 54 C59 67 52 74 52 81 C39 84 26 79 21 73 Z','#e5d8b7');
+            shape('M28 44 C24 28 36 17 48 17 C60 17 67 26 68 42 L58 53 C48 49 41 51 33 60 Z','#24272b');
+            shape('M52 35 C52 22 61 14 76 16 C85 17 90 20 93 18 C93 29 87 34 79 40 L58 43 Z','#f1ad39','#653e1f');
+            shape('M58 40 C72 29 89 33 98 46 C93 45 93 50 91 53 C78 52 68 53 60 55 Z','#e8a331','#634722');
+            shape('M59 52 C73 51 82 52 91 53 C85 60 71 59 60 58 Z','#edcf83','#71552f');
+            if(!outlineOnly){line('M59 37 Q76 20 88 23','#ffdf73',2);line('M66 44 Q81 38 92 46','#fff1ae',1.5);line('M29 64 Q37 75 46 75','#b4a680',1);}
+            ellipse(55,40,7,6.4,horn?'#b74332':'#ddba58','#2d201b');ellipse(55.8,39.9,3.7,4.3,'#13181d','#0b151c');
+            if(!outlineOnly){c.fillStyle='#faf5e2';c.beginPath();c.arc(56.6,38.3,1.4,0,7);c.fill();c.fillStyle='#65512d';c.beginPath();c.ellipse(70,40,2.3,1,0,0,7);c.fill();}
+            if(!outlineOnly){
+              for(let i=0;i<25;i++){const x=30+(i%8)*3.6,y=25+Math.floor(i/8)*7+(i%3);line('M'+x+' '+y+' q 3 2 6 0','#4d5558',.38);}
+              for(let i=0;i<8;i++){let x=63+i*3;line('M'+x+' '+(30-i%3)+' q -1 2 -3 3','#cb8630',.36);}
+              line('M62 49 Q76 46 91 50','#a96d26',.75);
+              for(let i=0;i<19;i++){let x=27+(i%7)*3.5,y=60+Math.floor(i/7)*6;line('M'+x+' '+y+' q -1 4 1 6','#bfb092',.43);}
+            }
+          } else {
+            // Parrot head: crown, pale facial patch and hooked beak.
+            shape('M21 75 C34 61 24 52 26 38 C27 23 41 14 55 19 C69 24 73 41 62 57 C55 66 52 72 52 79 Q35 85 21 75 Z','#359d58');
+            shape('M29 38 C28 23 47 11 60 23 C66 27 68 36 64 42 Q45 30 29 38 Z','#42b568');
+            shape('M49 33 Q65 29 68 41 Q68 52 55 55 Q47 46 49 33 Z','#e7e6bb');
+            shape('M65 37 C83 32 93 46 83 60 Q82 51 72 50 L63 46 Z','#e6b44a','#664c29');
+            shape('M65 47 Q76 46 80 54 Q70 57 64 53 Z','#68524b');
+            ellipse(58,40,5.6,5.7,'#d5bc57');ellipse(59,40,2.9,3.3,'#161b1d');
+            if(!outlineOnly){c.fillStyle='#fff';c.beginPath();c.arc(60,38.6,1,0,7);c.fill();}
+            for(let i=0;i<9;i++)line('M'+(31+i*2.5)+' '+(55+i%3*3)+' q 2 6 5 8','#226e45',.7);
+          }
+        } else if(isBird&&slot==="body"){
+          shape('M12 56 Q15 40 39 32 C56 23 70 33 83 42 Q88 52 76 62 C59 76 31 78 12 56 Z',horn?'#34383a':'#3ba269');
+          shape('M31 43 C41 32 66 27 74 41 C78 53 63 66 48 69 Q27 71 13 61 Q22 52 31 43 Z',horn?'#20252b':'#196e67');
+          // Individual layered primaries follow the wing's visible sweep.
+          for(let i=0;i<7;i++){
+            let yy=44+i*2.7, xx=15+i*3.4;
+            shape('M'+(58+i*1.7)+' '+(37+i*1.7)+' Q '+(46+i)+' '+(yy-4)+' '+xx+' '+(yy+13)+' Q '+(xx-2)+' '+(yy+19)+' '+(xx+7)+' '+(yy+17)+' Q '+(51+i*2)+' '+(yy+12)+' '+(62+i*1.4)+' '+(43+i*2)+' Z',horn?(i>3?'#e5e5d9':'#393e42'):(i>3?'#377f9b':'#287f58'),horn?'#222a30':'#1d4f54',.55);
+          }
+          shape('M35 42 C46 31 67 33 72 42 Q63 57 48 59 Q40 54 35 42 Z',horn?'#30363b':'#499e68');
+          for(let i=0;i<5;i++)line('M'+(37+i*6)+' '+(44+i%2*3)+' q 3 7 9 7',horn?'#626b70':'#87c68a',.65);
+        } else if(isBird&&slot==="tail"){
+          // Narrow feathers radiate from a real tail root instead of a fish-tail triangle.
+          for(let i=0;i<5;i++){
+            const y=28+i*10, rootY=46+i*2.2;
+            const d='M70 '+rootY+' Q44 '+(y+4)+' 6 '+y+' Q-1 '+(y+3)+' 7 '+(y+9)+' Q41 '+(y+18)+' 70 '+(rootY+5)+' Z';
+            const feather=shape(d,horn?'#e7e3d6':(i%2?'#2a799f':'#388e67'),horn?'#444b50':'#235663',.7);
+            if(horn&&!outlineOnly){c.save();c.clip(feather);c.fillStyle=shade(c,'#20262c');c.fillRect(17,y-4,18,32);c.restore();}
+            line('M65 '+(rootY+3)+' Q36 '+(y+6)+' 8 '+(y+5),horn?'#9a9e9b':'#9dc7b0',.65);
+            if(!outlineOnly){c.save();c.clip(feather);
+              for(let j=0;j<13;j++){let x=11+j*4.2,yy=y+5+(rootY+3-y-5)*(x-8)/57;
+                line('M'+x+' '+yy+' l -2 -3',horn?'rgba(105,112,109,.32)':'rgba(165,204,185,.38)',.42);
+                line('M'+x+' '+yy+' l -2 3',horn?'rgba(105,112,109,.32)':'rgba(165,204,185,.38)',.42);
+              }c.restore();
+            }
+          }
+        } else if(slot==="body"){
+          // Tail-root left, shoulder right; individual limb, coat or armor details.
+          const reptile=idx===22||idx===23, frog=idx===19, rabbit=idx===20;
+          const bodyColor=color;
+          if(reptile){
+            shape('M13 53 Q20 42 29 40 L37 30 L43 39 L52 25 L59 38 L70 29 L77 43 Q90 53 78 64 Q40 82 13 53 Z',bodyColor);
+            shape('M46 56 Q30 65 24 76 Q31 84 39 74 L64 62 Z',tint(color,-.28));
+            for(let j=0;j<3;j++)for(let i=0;i<5;i++)line('M'+(26+i*10+j%2*4)+' '+(42+j*8)+' q 4 -4 8 0 q -4 5 -8 0','#254e3d',.9);
+          } else if(frog){
+            shape('M14 53 C28 35 48 33 61 37 Q83 41 80 61 C63 77 29 76 14 53 Z',bodyColor);
+            shape('M45 47 Q20 40 21 63 Q26 77 44 70 L22 83 L9 80 L24 69 Q18 58 34 55 Z',tint(color,-.17));
+            line('M42 58 Q54 65 68 60','#a3d67c',1.3);
+          } else {
+            const deep=idx===15||idx===21, front=deep?70:68;
+            shape('M14 50 Q21 29 48 '+(deep?25:35)+' Q70 27 81 43 Q89 53 75 65 Q53 '+(deep?78:70)+' 26 65 L19 75 Q15 78 10 75 L17 60 Z',bodyColor);
+            shape('M32 52 Q29 65 '+(rabbit?17:28)+' 79 Q34 83 45 72 L48 60 Z',tint(color,-.18));
+            shape('M'+front+' 50 Q61 66 61 79 Q72 84 76 78 L79 56 Z',tint(color,-.14));
+            if(idx===16||idx===17||rabbit||idx===24){
+              for(let i=0;i<18;i++){const x=24+i%6*8,y=39+Math.floor(i/6)*8;line('M'+x+' '+y+' l -2 4 l 3 -1',tint(color,-.25),.5);}
+            }else line('M24 48 Q46 34 66 44',tint(color,.35),1.3);
+          }
+        } else {
+          const tails={
+            15:'M69 47 Q46 44 37 58 Q28 73 13 64 L10 70 Q28 84 40 63 Q52 52 69 53 Z',
+            16:'M70 46 C48 44 38 63 21 53 C8 45 10 21 20 23 C26 24 19 41 26 45 C41 51 49 38 70 46 Z',
+            17:'M69 50 Q47 54 32 35 Q24 18 9 22 Q14 45 34 56 Q48 62 69 55 Z',
+            19:'M69 48 Q45 34 15 43 Q31 48 13 62 Q43 69 69 53 Z',
+            20:'M70 46 Q54 41 46 45 C39 26 20 29 15 40 Q0 45 12 60 Q25 75 45 60 Q60 61 70 54 Z',
+            21:'M70 49 C49 45 36 58 23 52 C8 45 16 35 28 40 C38 45 28 55 21 46 L17 49 C27 64 43 46 30 36 C13 24 2 46 17 57 C34 68 50 51 70 54 Z',
+            22:'M72 42 Q44 40 31 47 Q19 54 4 35 Q9 64 30 65 Q48 65 72 57 Z',
+            23:'M70 42 Q49 42 30 55 Q15 63 4 59 Q25 75 47 62 L72 55 Z',
+            24:'M70 42 Q48 35 39 45 Q24 52 8 33 Q15 50 4 58 Q32 75 49 57 L70 53 Z'
+          };
+          shape(tails[idx]||tails[19],color);
+          if(!outlineOnly)line('M65 49 Q39 48 21 57',tint(color,.35),1.2);
+        }
+        c.restore();return true;
+      }
+
+      const partCache=new Map();
+      function partImage(slot,idx) {
+        const key=slot+idx;
+        if(!partCache.has(key)){
+          const cv=document.createElement('canvas');cv.width=cv.height=240;
+          const c=cv.getContext('2d');c.scale(2,2);c.translate(10,10);
+          const parts=slot==='head'?HEAD_PARTS:slot==='body'?BODY_PARTS:TAIL_PARTS;
+          renderPartShape(c,slot,idx,parts[idx].color,false);
+          partCache.set(key,cv);
+        }
+        return partCache.get(key);
+      }
+      const jointCache = new Map();
+      function partJoint(slot,idx){
+        const key=slot+idx;
+        if(!jointCache.has(key)){
+          const cv=partImage(slot,idx),img=cv.getContext("2d").getImageData(0,0,240,240).data;
+          let lo=240,hi=-1;
+          // Actual attachment area at midline; distant fin/ear tips do not determine spacing.
+          for(let y=104;y<=136;y++)for(let x=0;x<240;x++)if(img[(y*240+x)*4+3]>150){lo=Math.min(lo,x);hi=Math.max(hi,x);}
+          jointCache.set(key,hi<0?{l:-22,r:22}:{l:lo/2-60,r:hi/2-60});
+        }
+        return jointCache.get(key);
+      }
+      function presetOffsets(indices){
+        const body=partJoint("body",indices.bodyIdx),head=partJoint("head",indices.headIdx),tail=partJoint("tail",indices.tailIdx);
+        return {tail:body.l-tail.r+15,body:0,head:body.r-head.l-18};
+      }
+      function drawPresetFish(c,fish,r,wag=0){
+        const off=presetOffsets(fish);
+        c.save();c.scale(r/40,r/40);
+        // Attach the tail root within the body while animating its feather/fin sweep.
+        c.save();c.translate(off.tail,0);c.scale(1-Math.abs(wag)*.22,1);c.rotate(wag*.22);
+        c.drawImage(partImage('tail',fish.tailIdx),-60,-60,120,120);c.restore();
+        c.drawImage(partImage('body',fish.bodyIdx),-60,-60,120,120);
+        c.drawImage(partImage('head',fish.headIdx),off.head-60,-60,120,120);c.restore();
+      }
+      function drawCustomImage(c,img,r){
+        if(!img || !img.complete || !img.naturalWidth)return;
+        const scale=Math.min(r*3.35/img.naturalWidth,r*2.35/img.naturalHeight);
+        const dw=img.naturalWidth*scale,dh=img.naturalHeight*scale;
+        c.drawImage(img,-dw/2,-dh/2,dw,dh);
+      }
+
+      // Draw a part shape onto any 2D context (used both in Studio & Fish renderer)
+      function renderPartShape(c, slot, index, color, outlineOnly = false) {
+        c.save();
+        const idx = ((Number(index) || 0) % PART_COUNT + PART_COUNT) % PART_COUNT;
+        if((slot==="head"&&detailedHead(c,idx,color,outlineOnly))||detailAnimal(c,slot,idx,color,outlineOnly)){c.restore();return;}
+        c.lineJoin="round"; c.lineCap="round";
+
+        const applyFillStroke = (fillCol = color, lineCol = "#0f172a", lw = 2.2) => {
+          if (outlineOnly) {
+            c.strokeStyle = "#1e293b";
+            c.lineWidth = 3;
+            c.stroke();
+          } else {
+            c.fillStyle = shade(c,fillCol);
+            c.strokeStyle = lineCol;
+            c.lineWidth = Math.max(.85,lw*.54);
+            c.fill();
+            c.stroke();
+            // Fine scales, fin rays and surface sheen clipped to the current geometry.
+            if(fillCol===color){
+              c.save();c.clip();
+              c.lineWidth=.58;
+              if(slot==="body" && idx<15){
+                c.strokeStyle=tint(color,-.28);
+                c.globalAlpha=.48;
+                for(let sy=25;sy<82;sy+=6)for(let sx=17+(Math.round(sy/6)%2)*4;sx<84;sx+=8){
+                  c.beginPath();c.arc(sx,sy,4,-1.18,1.18);c.stroke();
+                }
+                c.globalAlpha=.23;c.strokeStyle="#ffffff";
+                for(let sy=25;sy<82;sy+=6)for(let sx=17;sx<84;sx+=8){c.beginPath();c.arc(sx,sy,3,-.7,.7);c.stroke();}
+              } else if(slot==="tail"){
+                c.strokeStyle=tint(color,-.35);c.globalAlpha=.55;
+                for(let sy=18;sy<=82;sy+=6){c.beginPath();c.moveTo(69,50);c.quadraticCurveTo(45,(sy+50)/2,14,sy);c.stroke();}
+              } else if(slot==="head"){
+                c.globalAlpha=.18;c.strokeStyle="#fff";c.beginPath();c.ellipse(45,36,19,9,-.25,3.3,6);c.stroke();
+              }
+              c.restore();
+            }
+          }
+        };
+
+        const drawEye = (ex, ey, er = 5.2, lookRight = true) => {
+          c.save();
+          c.fillStyle = "#ffffff";
+          c.strokeStyle = outlineOnly ? "#1e293b" : "#0f172a";
+          c.lineWidth = 1.8;
+          c.beginPath();
+          c.arc(ex, ey, er, 0, Math.PI * 2);
+          if (!outlineOnly) c.fill();
+          c.stroke();
+          if (!outlineOnly) {
+            c.fillStyle = "#b58449";c.beginPath();c.arc(ex+.65,ey,er*.76,0,Math.PI*2);c.fill();
+            c.fillStyle = "#0d1b26";c.beginPath();c.arc(ex+.95,ey,er*.56,0,Math.PI*2);c.fill();
+            c.fillStyle = "#fff";c.beginPath();c.arc(ex+1.2,ey-er*.26,er*.22,0,Math.PI*2);c.fill();
+          }
+          c.restore();
+        };
+
+        if (slot === "head") {
+          // Coordinate box: ~ x: 18..86, y: 14..84, facing right (+x)
+          if (idx === 0) {
+            // 1. ปลาทอง — หัวกลมแก้มป่อง ปากนิด
+            c.beginPath();
+            c.ellipse(48, 52, 25, 22, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#fdba74";
+              c.beginPath();
+              c.arc(54, 58, 7, 0, Math.PI * 2);
+              c.fill();
+            }
+            drawEye(60, 44, 5.2);
+          } else if (idx === 1) {
+            // 2. ปลาฉลาม — จมูกเรียวแหลม มีครีบหลังเล็กและเหงือก
+            c.beginPath();
+            c.moveTo(26, 52);
+            c.quadraticCurveTo(45, 28, 78, 50);
+            c.quadraticCurveTo(48, 68, 26, 52);
+            c.closePath();
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(42, 34);
+            c.lineTo(38, 20);
+            c.lineTo(54, 32);
+            c.closePath();
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.strokeStyle = "#0f172a";
+              c.lineWidth = 1.8;
+              [34, 39, 44].forEach((gx) => {
+                c.beginPath();
+                c.moveTo(gx, 46);
+                c.lineTo(gx - 2, 56);
+                c.stroke();
+              });
+            }
+            drawEye(62, 46, 4.5);
+          } else if (idx === 2) {
+            // 3. ปลาการ์ตูน — หัวมนมีแถบขาวคาด
+            c.beginPath();
+            c.ellipse(49, 50, 25, 22, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#ffffff";
+              c.fillRect(54, 29, 7, 42);
+              c.strokeStyle = "#0f172a";
+              c.lineWidth = 1.6;
+              c.strokeRect(54, 29, 7, 42);
+            }
+            drawEye(65, 44, 4.8);
+          } else if (idx === 3) {
+            // 4. ปลากัด — หัวเรียวมีครีบเหงือกแผ่
+            c.beginPath();
+            c.moveTo(25, 50);
+            c.quadraticCurveTo(50, 26, 76, 48);
+            c.quadraticCurveTo(52, 72, 25, 50);
+            c.closePath();
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(44, 56);
+            c.quadraticCurveTo(34, 74, 54, 68);
+            c.closePath();
+            applyFillStroke("#7dd3fc");
+            drawEye(61, 45, 5);
+          } else if (idx === 4) {
+            // 5. ปลาปักเป้า — หัวป่องกลมปากจู๋
+            c.beginPath();
+            c.arc(48, 50, 26, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.arc(74, 52, 5.5, 0, Math.PI * 2);
+            applyFillStroke("#fef08a");
+            drawEye(59, 42, 6);
+          } else if (idx === 5) {
+            // 6. ปลากระเบน — หัวแบนกว้างรูปปีก
+            c.beginPath();
+            c.moveTo(22, 54);
+            c.quadraticCurveTo(50, 26, 78, 52);
+            c.quadraticCurveTo(50, 68, 22, 54);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(60, 46, 4.5);
+          } else if (idx === 6) {
+            // 7. ม้าน้ำ — หัวยื่นงวงยาวและมงกุฎเล็ก
+            c.beginPath();
+            c.moveTo(30, 34);
+            c.lineTo(34, 18);
+            c.lineTo(42, 32);
+            c.quadraticCurveTo(60, 34, 62, 50);
+            c.lineTo(82, 54);
+            c.lineTo(80, 62);
+            c.lineTo(60, 62);
+            c.quadraticCurveTo(50, 74, 30, 62);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(54, 44, 4.5);
+          } else if (idx === 7) {
+            // 8. ปลาหมึก — หัวโดมกลมโต
+            c.beginPath();
+            c.moveTo(26, 56);
+            c.bezierCurveTo(26, 20, 74, 20, 74, 56);
+            c.quadraticCurveTo(50, 66, 26, 56);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(40, 48, 5);
+            drawEye(62, 48, 5);
+          } else if (idx === 8) {
+            // 9. ปลาโลมา — จะงอยปากยื่นโค้งสวย
+            c.beginPath();
+            c.moveTo(24, 54);
+            c.quadraticCurveTo(45, 26, 66, 44);
+            c.lineTo(84, 50);
+            c.lineTo(66, 58);
+            c.quadraticCurveTo(46, 68, 24, 54);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(58, 44, 4.6);
+          } else if (idx === 9) {
+            // 10. ปลาวาฬ — หัวใหญ่ทรงโดมมน
+            c.beginPath();
+            c.ellipse(50, 50, 29, 25, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#bfdbfe";
+              c.beginPath();
+              c.ellipse(56, 58, 18, 9, 0, 0, Math.PI * 2);
+              c.fill();
+            }
+            drawEye(64, 44, 5);
+          } else if (idx === 10) {
+            // 11. ปลาสิงโต — มีหนามครีบแผ่รอบหัว
+            for (let a = -2.2; a <= 1.2; a += 0.55) {
+              c.beginPath();
+              c.moveTo(48, 48);
+              c.lineTo(48 + Math.cos(a) * 34, 48 + Math.sin(a) * 34);
+              c.lineWidth = 4;
+              c.strokeStyle = outlineOnly ? "#1e293b" : "#fca5a5";
+              c.stroke();
+            }
+            c.beginPath();
+            c.arc(48, 50, 21, 0, Math.PI * 2);
+            applyFillStroke(color);
+            drawEye(58, 45, 4.8);
+          } else if (idx === 11) {
+            // 12. ปลาคาร์ฟ — หัวปลาคาร์ฟมีหนวดเล็กสองข้างปาก
+            c.beginPath();
+            c.ellipse(49, 50, 26, 22, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.strokeStyle = "#ef4444";
+              c.lineWidth = 2.2;
+              c.beginPath();
+              c.moveTo(73, 53);
+              c.quadraticCurveTo(83, 56, 80, 64);
+              c.moveTo(72, 56);
+              c.quadraticCurveTo(79, 63, 74, 68);
+              c.stroke();
+            }
+            drawEye(60, 44, 4.8);
+          } else if (idx === 12) {
+            // 13. ปลาปิรันย่า — ขากรรไกรเด่นมีฟันซี่เล็ก
+            c.beginPath();
+            c.moveTo(25, 50);
+            c.lineTo(48, 28);
+            c.lineTo(76, 46);
+            c.lineTo(72, 66);
+            c.lineTo(44, 70);
+            c.closePath();
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#ffffff";
+              c.beginPath();
+              c.moveTo(60, 52);
+              c.lineTo(64, 57);
+              c.lineTo(68, 52);
+              c.lineTo(72, 57);
+              c.lineTo(75, 52);
+              c.fill();
+            }
+            drawEye(57, 41, 4.8);
+          } else if (idx === 13) {
+            // 14. ปลาเทวดา — หัวลาดชันสง่างาม
+            c.beginPath();
+            c.moveTo(26, 60);
+            c.lineTo(74, 48);
+            c.lineTo(46, 22);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(56, 45, 5);
+          } else if (idx === 14) {
+            // 15. ปลาซากุระ — หัวกลมนุ่มนวลมีแก้มชมพู
+            c.beginPath();
+            c.arc(49, 50, 24, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#f43f5e";
+              c.beginPath();
+              c.arc(57, 56, 5.5, 0, Math.PI * 2);
+              c.fill();
+            }
+            drawEye(60, 44, 5);
+          } else if (idx === 15) {
+            // 16. ช้างน้อย — หูกางและงวงโค้งยาว
+            c.beginPath();
+            c.arc(48, 48, 22, 0, Math.PI * 2);
+            c.moveTo(64, 48);
+            c.quadraticCurveTo(86, 52, 82, 74);
+            c.quadraticCurveTo(75, 78, 73, 66);
+            c.quadraticCurveTo(74, 55, 60, 56);
+            applyFillStroke(color);
+            c.beginPath();
+            c.ellipse(34, 48, 11, 16, -0.2, 0, Math.PI * 2);
+            applyFillStroke(color);
+            drawEye(58, 43, 4.5);
+          } else if (idx === 16) {
+            // 17. แมวเหมียว — หูแมวแหลมสองข้าง
+            c.beginPath();
+            c.moveTo(30, 36);
+            c.lineTo(35, 15);
+            c.lineTo(47, 30);
+            c.lineTo(59, 15);
+            c.lineTo(65, 36);
+            c.arc(48, 50, 22, -0.25, Math.PI + 0.25);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(57, 46, 4.6);
+          } else if (idx === 17) {
+            // 18. สุนัขจิ๋ว — หูพับตกน่ารัก
+            c.beginPath();
+            c.ellipse(49, 49, 23, 21, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.ellipse(34, 52, 8, 15, 0.25, 0, Math.PI * 2);
+            applyFillStroke("#92400e");
+            drawEye(59, 44, 4.6);
+          } else if (idx === 18) {
+            // 19. นกแก้ว — มีจะงอยปากโค้งงอ
+            c.beginPath();
+            c.arc(46, 48, 21, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(65, 44);
+            c.quadraticCurveTo(84, 46, 76, 64);
+            c.quadraticCurveTo(68, 58, 65, 54);
+            c.closePath();
+            applyFillStroke("#facc15");
+            drawEye(55, 43, 4.6);
+          } else if (idx === 19) {
+            // 20. กบเขียว — ตาโปนด้านบนหัว
+            c.beginPath();
+            c.ellipse(49, 54, 25, 18, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            drawEye(55, 33, 6.2);
+          } else if (idx === 20) {
+            // 21. กระต่าย — หูกระต่ายยาวตั้งขึ้น
+            c.beginPath();
+            c.ellipse(49, 54, 22, 19, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.ellipse(39, 25, 6, 16, -0.15, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.ellipse(53, 25, 6, 16, 0.1, 0, Math.PI * 2);
+            applyFillStroke(color);
+            drawEye(59, 50, 4.5);
+          } else if (idx === 21) {
+            // 22. หมูอู๊ด — จมูกหมูกลมมีรูจมูก
+            c.beginPath();
+            c.arc(48, 50, 23, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.ellipse(71, 52, 7, 9, 0, 0, Math.PI * 2);
+            applyFillStroke("#f472b6");
+            drawEye(57, 43, 4.5);
+          } else if (idx === 22) {
+            // 23. จระเข้ — ปากยาวแบนมีสันนูน
+            c.beginPath();
+            c.moveTo(24, 56);
+            c.lineTo(44, 34);
+            c.lineTo(84, 48);
+            c.lineTo(82, 58);
+            c.lineTo(44, 62);
+            c.closePath();
+            applyFillStroke(color);
+            drawEye(52, 41, 4.5);
+          } else if (idx === 23) {
+            // 24. ไดโนเสาร์ — หัวไดโนเสาร์มีแผ่นหลังเล็ก
+            c.beginPath();
+            c.moveTo(26, 56);
+            c.lineTo(42, 28);
+            c.lineTo(76, 42);
+            c.lineTo(74, 58);
+            c.lineTo(38, 66);
+            c.closePath();
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(32, 36);
+            c.lineTo(24, 24);
+            c.lineTo(38, 30);
+            c.closePath();
+            applyFillStroke("#fbbf24");
+            drawEye(58, 42, 4.6);
+          } else {
+            // 25. ยูนิคอร์น — มีเขาแหลมสีทองด้านหน้า
+            c.beginPath();
+            c.ellipse(48, 51, 23, 20, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(56, 32);
+            c.lineTo(76, 11);
+            c.lineTo(65, 34);
+            c.closePath();
+            applyFillStroke("#facc15");
+            drawEye(59, 46, 4.6);
+          }
+        } else if (slot === "body") {
+          // Coordinate box: ~ x: 18..82, y: 18..82
+          if (idx === 0) {
+            // 1. ตัวกลม
+            c.beginPath();
+            c.ellipse(50, 50, 29, 25, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+          } else if (idx === 1) {
+            // 2. ตัวยาวเพรียว
+            c.beginPath();
+            c.ellipse(50, 50, 34, 17, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+          } else if (idx === 2) {
+            // 3. ตัวลายทาง
+            c.beginPath();
+            c.ellipse(50, 50, 30, 23, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.strokeStyle = "#ffffff";
+              c.lineWidth = 3.5;
+              [38, 50, 62].forEach((sx) => {
+                c.beginPath();
+                c.moveTo(sx, 29);
+                c.lineTo(sx, 71);
+                c.stroke();
+              });
+            }
+          } else if (idx === 3) {
+            // 4. ตัวจุดไข่ปลา
+            c.beginPath();
+            c.ellipse(50, 50, 30, 23, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "#ffffff";
+              [[38, 42], [50, 38], [62, 44], [44, 56], [58, 58]].forEach(([dx, dy]) => {
+                c.beginPath();
+                c.arc(dx, dy, 3.6, 0, Math.PI * 2);
+                c.fill();
+              });
+            }
+          } else if (idx === 4) {
+            // 5. ตัวทรงใบไม้
+            c.beginPath();
+            c.moveTo(20, 50);
+            c.quadraticCurveTo(50, 20, 80, 50);
+            c.quadraticCurveTo(50, 80, 20, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 5) {
+            // 6. ตัวป้อมน่ารัก
+            c.beginPath();
+            c.arc(50, 50, 26, 0, Math.PI * 2);
+            applyFillStroke(color);
+          } else if (idx === 6) {
+            // 7. ตัวครีบยาว
+            c.beginPath();
+            c.moveTo(22, 50);
+            c.lineTo(46, 18);
+            c.lineTo(78, 50);
+            c.lineTo(46, 82);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 7) {
+            // 8. ตัวเกราะเกล็ด
+            c.beginPath();
+            c.ellipse(50, 50, 30, 23, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.strokeStyle = "rgba(255,255,255,0.65)";
+              c.lineWidth = 2;
+              [42, 54].forEach((gx) => {
+                [38, 50, 62].forEach((gy) => {
+                  c.beginPath();
+                  c.arc(gx, gy, 6, 0.2, Math.PI - 0.2);
+                  c.stroke();
+                });
+              });
+            }
+          } else if (idx === 8) {
+            // 9. ตัวทรงสามเหลี่ยม
+            c.beginPath();
+            c.moveTo(22, 26);
+            c.lineTo(78, 50);
+            c.lineTo(22, 74);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 9) {
+            // 10. ตัวเรืองแสง
+            c.beginPath();
+            c.ellipse(50, 50, 31, 21, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.fillStyle = "rgba(255,255,255,0.45)";
+              c.beginPath();
+              c.ellipse(50, 50, 18, 10, 0, 0, Math.PI * 2);
+              c.fill();
+            }
+          } else if (idx === 10) {
+            // 11. ตัวหนามน่ารัก
+            c.beginPath();
+            c.ellipse(50, 50, 27, 21, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(42, 29);
+            c.lineTo(48, 17);
+            c.lineTo(54, 29);
+            c.moveTo(56, 31);
+            c.lineTo(64, 20);
+            c.lineTo(66, 34);
+            applyFillStroke(color);
+          } else if (idx === 11) {
+            // 12. ตัวทรงหยดน้ำ
+            c.beginPath();
+            c.moveTo(20, 50);
+            c.bezierCurveTo(38, 22, 78, 30, 78, 50);
+            c.bezierCurveTo(78, 70, 38, 78, 20, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 12) {
+            // 13. ตัวลายคลื่น
+            c.beginPath();
+            c.ellipse(50, 50, 30, 23, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              c.strokeStyle = "#e0f2fe";
+              c.lineWidth = 2.6;
+              c.beginPath();
+              c.moveTo(28, 44);
+              c.quadraticCurveTo(40, 36, 50, 44);
+              c.quadraticCurveTo(60, 52, 72, 44);
+              c.moveTo(28, 56);
+              c.quadraticCurveTo(40, 48, 50, 56);
+              c.quadraticCurveTo(60, 64, 72, 56);
+              c.stroke();
+            }
+          } else if (idx === 13) {
+            // 14. ตัวพองลม
+            c.beginPath();
+            c.arc(50, 50, 27, 0, Math.PI * 2);
+            applyFillStroke(color);
+          } else if (idx === 14) {
+            // 15. ตัวสายรุ้ง
+            c.beginPath();
+            c.ellipse(50, 50, 30, 23, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            if (!outlineOnly) {
+              ["#fb7185", "#facc15", "#34d399", "#38bdf8"].forEach((sc, i) => {
+                c.strokeStyle = sc;
+                c.lineWidth = 3;
+                c.beginPath();
+                c.moveTo(34 + i * 10, 30);
+                c.lineTo(34 + i * 10, 70);
+                c.stroke();
+              });
+            }
+          } else {
+            // 16..25 ตัวสัตว์บก/แปลกตา (ทรงลำตัวชัดเจนพร้อมขา/ครีบพยุง)
+            c.beginPath();
+            c.ellipse(50, 48, 30, 20, 0, 0, Math.PI * 2);
+            applyFillStroke(color);
+            [32, 64].forEach((lx) => {
+              c.beginPath();
+              c.rect(lx, 64, 8, 14);
+              applyFillStroke(color);
+            });
+            if (idx === 23) {
+              // แผ่นหลังไดโนเสาร์
+              [36, 50, 62].forEach((sx) => {
+                c.beginPath();
+                c.moveTo(sx - 5, 29);
+                c.lineTo(sx, 18);
+                c.lineTo(sx + 5, 29);
+                c.closePath();
+                applyFillStroke("#facc15");
+              });
+            }
+          }
+          if(idx<15){
+            c.save();
+            c.beginPath();c.moveTo(41,34);c.quadraticCurveTo(42,15,58,23);c.quadraticCurveTo(62,26,64,34);c.closePath();applyFillStroke(tint(color,-.1));
+            c.beginPath();c.moveTo(58,50);c.quadraticCurveTo(48,64,31,66);c.quadraticCurveTo(40,49,58,50);c.closePath();applyFillStroke(tint(color,.14));
+            if(!outlineOnly){c.lineWidth=.7;c.strokeStyle=tint(color,-.32);for(let dy=0;dy<4;dy++){c.beginPath();c.moveTo(56,51);c.quadraticCurveTo(47,57,36+dy*3,64-dy*2);c.stroke();}}
+            c.restore();
+          }
+        } else {
+          // slot === "tail" — coordinate box: ~ x: 16..76, y: 18..82
+          if (idx === 0) {
+            // 1. หางพัด
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.lineTo(24, 24);
+            c.quadraticCurveTo(36, 50, 24, 76);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 1) {
+            // 2. หางฉลาม (แฉกบนยาวกว่าล่าง)
+            c.beginPath();
+            c.moveTo(68, 48);
+            c.lineTo(20, 18);
+            c.lineTo(36, 52);
+            c.lineTo(24, 74);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 2) {
+            // 3. หางปลากัดพลิ้ว (ชายครีบพริ้วระลอก)
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.bezierCurveTo(44, 14, 18, 22, 22, 42);
+            c.bezierCurveTo(28, 50, 16, 58, 22, 78);
+            c.bezierCurveTo(42, 82, 54, 62, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 3) {
+            // 4. หางพระจันทร์เสี้ยว
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.quadraticCurveTo(34, 18, 22, 24);
+            c.quadraticCurveTo(34, 50, 22, 76);
+            c.quadraticCurveTo(34, 82, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 4) {
+            // 5. หางคู่ฟู
+            c.beginPath();
+            c.moveTo(68, 46);
+            c.quadraticCurveTo(32, 16, 20, 32);
+            c.quadraticCurveTo(34, 46, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+            c.beginPath();
+            c.moveTo(68, 54);
+            c.quadraticCurveTo(32, 84, 20, 68);
+            c.quadraticCurveTo(34, 54, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 5) {
+            // 6. หางริบบิ้น
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.bezierCurveTo(46, 24, 34, 74, 18, 44);
+            c.lineTo(22, 56);
+            c.bezierCurveTo(36, 82, 48, 36, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 6) {
+            // 7. หางใบพาย
+            c.beginPath();
+            c.ellipse(44, 50, 22, 14, -0.2, 0, Math.PI * 2);
+            applyFillStroke(color);
+          } else if (idx === 7) {
+            // 8. หางแฉก (V-shape sharp)
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.lineTo(20, 22);
+            c.lineTo(38, 50);
+            c.lineTo(20, 78);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 8) {
+            // 9. หางพู่
+            c.beginPath();
+            c.moveTo(70, 47);
+            c.quadraticCurveTo(52, 44, 43, 38);
+            c.bezierCurveTo(24, 18, 8, 40, 21, 48);
+            c.bezierCurveTo(7, 64, 31, 81, 44, 63);
+            c.quadraticCurveTo(55, 55, 70, 53);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 9) {
+            // 10. หางโลมา (ครีบแนวนอน)
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.quadraticCurveTo(42, 24, 18, 28);
+            c.quadraticCurveTo(34, 50, 18, 72);
+            c.quadraticCurveTo(42, 76, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 10) {
+            // 11. หางใบไม้
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.quadraticCurveTo(42, 22, 20, 50);
+            c.quadraticCurveTo(42, 78, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 11) {
+            // 12. หางขนนกน้ำ
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.lineTo(24, 20);
+            c.lineTo(32, 38);
+            c.lineTo(18, 50);
+            c.lineTo(32, 62);
+            c.lineTo(24, 80);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 12) {
+            // 13. หางระฆัง
+            c.beginPath();
+            c.moveTo(68, 44);
+            c.quadraticCurveTo(36, 26, 22, 22);
+            c.lineTo(22, 78);
+            c.quadraticCurveTo(36, 74, 68, 56);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 13) {
+            // 14. หางพุ่มไฟ
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.lineTo(38, 28);
+            c.lineTo(42, 42);
+            c.lineTo(18, 36);
+            c.lineTo(32, 50);
+            c.lineTo(18, 64);
+            c.lineTo(42, 58);
+            c.lineTo(38, 72);
+            c.closePath();
+            applyFillStroke(color);
+          } else if (idx === 14) {
+            // 15. หางมุก
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.lineTo(28, 28);
+            c.quadraticCurveTo(38, 50, 28, 72);
+            c.closePath();
+            applyFillStroke(color);
+            c.beginPath();
+            c.arc(22, 50, 6.5, 0, Math.PI * 2);
+            applyFillStroke("#f8fafc");
+          } else if (idx === 21) {
+            // 22. หางหมูขด
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.bezierCurveTo(46, 30, 32, 68, 24, 46);
+            c.arc(27, 44, 5, 0, Math.PI * 1.6);
+            c.lineWidth = 4;
+            c.strokeStyle = outlineOnly ? "#1e293b" : color;
+            c.stroke();
+          } else {
+            // 16..25 หางสัตว์บก/แปลกตา (ช้าง แมว สุนัข นก กบ กระต่าย จระเข้ ไดโนเสาร์ ยูนิคอร์น)
+            c.beginPath();
+            c.moveTo(68, 50);
+            c.quadraticCurveTo(40, 30, 22, 34);
+            c.lineTo(22, 66);
+            c.quadraticCurveTo(40, 70, 68, 50);
+            c.closePath();
+            applyFillStroke(color);
+            if (idx === 20) {
+              // หางป้อมกระต่าย
+              c.beginPath();
+              c.arc(24, 50, 8, 0, Math.PI * 2);
+              applyFillStroke("#ffffff");
+            }
+          }
+        }
+
+        c.restore();
+      }
+
+      function getFishPixelRadius(fish, w, h) {
+        const base = Math.min(w, h) * 0.042;
+        const tierScale = 0.65 + fish.sizeTier * 0.22;
+        return base * tierScale * fish.growth;
+      }
+
+      function drawFishEntity(fish, w, h, timeSec) {
+        const r = getFishPixelRadius(fish, w, h);
+        const px = fish.x * w;
+        const py = fish.y * h;
+        const wag = Math.sin(timeSec * 9 * swimFactor(fish) + px * 0.05) * 0.14;
+        const knockOffset = fish.knockTimer > 0 ? Math.sin(timeSec * 38) * 5 : 0;
+
+        ctx.save();
+        ctx.translate(px + knockOffset, py);
+        ctx.scale(fish.facing, 1);
+        ctx.rotate(wag);
+
+        if (fish.spriteDataUrl) {
+          if (!fish.imgCache) {
+            const img = new Image();
+            img.src = fish.spriteDataUrl;
+            fish.imgCache = img;
+          }
+          if (fish.imgCache.complete && fish.imgCache.naturalWidth > 0) {
+            drawCustomImage(ctx,fish.imgCache,r);
+          }
+        } else {
+          drawPresetFish(ctx,fish,r,wag);
+        }
+
+        ctx.restore();
+
+        // The gauge is satiety: 100% is full, 80% or less means ready to eat.
+        let labelY=Math.max(34,py-r*1.27);
+        if(!state.liveMode){
+          ctx.save();ctx.textAlign="center";ctx.font="600 11px system-ui,sans-serif";
+          const sexIcon=fish.sex==="male"?"♂":"♀";
+          const full=satiety(fish),gaugeW=Math.max(52,Math.min(86,r*2.25)),cx=Math.max(gaugeW/2+4,Math.min(w-gaugeW/2-4,px));
+          ctx.fillStyle="#effaff";ctx.shadowColor="#0a1c2b";ctx.shadowBlur=3;
+          ctx.fillText(fish.name+" ("+sexIcon+")",cx,labelY-13);
+          ctx.shadowBlur=0;
+          ctx.fillStyle="rgba(4,20,30,.8)";ctx.fillRect(cx-gaugeW/2,labelY-8,gaugeW,6);
+          ctx.fillStyle=full>80?"#39ce99":full>40?"#f6bd54":"#fb7185";ctx.fillRect(cx-gaugeW/2,labelY-8,gaugeW*full/100,6);
+          ctx.strokeStyle="rgba(225,246,252,.6)";ctx.lineWidth=.7;ctx.strokeRect(cx-gaugeW/2,labelY-8,gaugeW,6);
+          ctx.fillStyle="#eef8fc";ctx.font="600 10px system-ui,sans-serif";ctx.fillText("อิ่ม "+Math.ceil(full)+"%",cx,labelY+9);ctx.restore();
+        }
+        if(fish.emotionTimer>0&&EMOTIONS[fish.emotion]){
+          const ey=state.liveMode?Math.max(20,py-r*1.35):Math.max(15,labelY-31);
+          ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold "+Math.max(18,Math.min(27,r*.55))+"px system-ui, 'Segoe UI Emoji', sans-serif";
+          ctx.globalAlpha=Math.min(1,fish.emotionTimer/.35);ctx.fillText(EMOTIONS[fish.emotion],px,ey-Math.sin(timeSec*3+fish.x*12)*3);ctx.restore();
+        }
+      }
+
+      function drawFoodItem(food, w, h) {
+        const px = food.x * w;
+        const py = food.y * h;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.15, Math.min(1, food.life / 25));
+        if (food.kind === "fry") {
+          ctx.translate(px,py);
+          ctx.scale(food.vx < 0 ? -1:1,1);
+          const wag = Math.sin(performance.now()*0.018 + (food.phase||0))*2.1;
+          const size = Math.max(1, Math.min(1.6,Math.min(w,h)/620));
+          ctx.scale(size,size);
+          ctx.strokeStyle="#315c74";ctx.lineWidth=0.8;ctx.lineJoin="round";
+          ctx.fillStyle="#a3cdd6";ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(-13,-5+wag);ctx.lineTo(-11,0);ctx.lineTo(-13,5+wag);ctx.closePath();ctx.fill();ctx.stroke();
+          const g=ctx.createLinearGradient(0,-6,0,5);g.addColorStop(0,"#638caa");g.addColorStop(.42,"#f5eac8");g.addColorStop(1,"#b5d7da");
+          ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-7,0);ctx.bezierCurveTo(-3,-6,6,-6,10,-1);ctx.bezierCurveTo(10,4,-3,6,-7,0);ctx.closePath();ctx.fill();ctx.stroke();
+          ctx.fillStyle="#92b8cf";ctx.beginPath();ctx.moveTo(-2,-3);ctx.lineTo(1,-7);ctx.lineTo(4,-3);ctx.closePath();ctx.fill();
+          ctx.beginPath();ctx.moveTo(1,1);ctx.lineTo(-3,5);ctx.lineTo(5,2);ctx.closePath();ctx.fill();
+          ctx.fillStyle="#182a37";ctx.beginPath();ctx.arc(6,-1.5,1.45,0,Math.PI*2);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(6.35,-2,0.43,0,Math.PI*2);ctx.fill();
+        } else if (food.kind === "floating") {
+          // Light flakes float at the surface; a bright rim makes them visible on dark water.
+          ctx.translate(px,py);
+          ctx.rotate((food.phase||0)*0.3);
+          const g=ctx.createLinearGradient(-5,-3,5,4);
+          g.addColorStop(0,"#ffed99");g.addColorStop(1,"#c78b37");
+          ctx.fillStyle=g;ctx.strokeStyle="#8b5e21";ctx.lineWidth=.8;
+          ctx.beginPath();ctx.moveTo(-6,0);ctx.lineTo(-3,-3.8);ctx.lineTo(3,-3.2);ctx.lineTo(6,1.1);ctx.lineTo(1,4);ctx.closePath();ctx.fill();ctx.stroke();
+          ctx.strokeStyle="rgba(255,255,230,.6)";ctx.beginPath();ctx.moveTo(-3,-1.5);ctx.lineTo(2,-1.7);ctx.stroke();
+        } else if(food.kind === "sinking"){
+          const g=ctx.createRadialGradient(px-1.4,py-1.8,0.2,px,py,5.6);
+          g.addColorStop(0,"#d9ac75");g.addColorStop(.55,"#ac6d35");g.addColorStop(1,"#66391f");
+          ctx.fillStyle=g;ctx.strokeStyle="#d4a36b";ctx.lineWidth=.6;
+          ctx.beginPath();ctx.arc(px,py,4.8,0,Math.PI*2);ctx.fill();ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawEffects(w, h) {
+        state.effects.forEach((ef) => {
+          const px = ef.x * w;
+          const py = ef.y * h;
+          const alpha = Math.max(0, ef.life / ef.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          if (ef.type === "heart") {
+            ctx.fillStyle = "#fb7185";
+            ctx.font = "bold 16px sans-serif";
+            ctx.fillText("♥", px, py);
+          } else if (ef.type === "knock") {
+            ctx.strokeStyle = "#fef08a";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(px, py, (1 - alpha) * 24 + 6, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+      }
+
+      function creditDigestedMeal(fish){
+        const required=Math.max(1,11-state.growthSpeed);
+        fish.feedingsInCurrentStep=(fish.feedingsInCurrentStep||0)+1;
+        if(fish.feedingsInCurrentStep>=required){
+          fish.feedingsInCurrentStep=0;if(fish.growth<1)fish.growth=Math.min(1,Number((fish.growth+.1).toFixed(2)));
+        }
+      }
+      function handleFishEatenMeal(fish,nutrition=28){
+        if(!canFeedNow(fish))return false;
+        fish.hunger=Math.max(0,fish.hunger-nutrition);
+        fish.digestionQueue=fish.digestionQueue||[];
+        fish.digestionQueue.push({remaining:nutrition});
+        setEmotion(fish,"happy",3,4);
+        return true;
+      }
+      function updateMetabolism(f,dt){
+        const rate=metabolismRate();
+        f.hunger=Math.min(100,Math.max(0,f.hunger+dt*rate));
+        let work=dt*rate*1.55;
+        f.digestionQueue=f.digestionQueue||[];
+        while(work>0&&f.digestionQueue.length){
+          const q=f.digestionQueue[0],spent=Math.min(work,q.remaining);q.remaining-=spent;work-=spent;
+          if(q.remaining<=1e-8){f.digestionQueue.shift();creditDigestedMeal(f);}else break;
+        }
+      }
+      function advanceEmotion(f,dt){
+        f.emotionTimer=Math.max(0,(f.emotionTimer||0)-dt);
+        f.emotionDelay=Math.max(0,(f.emotionDelay||0)-dt);
+        if(f.emotionTimer<=0){f.emotion="";f.emotionPriority=0;}
+        if(f.emotionTimer>0||f.emotionDelay>0)return;
+        if(f.hunger>=80)setEmotion(f,Math.random()<.45?"angry":"hungry",2.4,2);
+        else if(canFeedNow(f)&&Math.random()<.75)setEmotion(f,"hungry",2.1,1);
+        else if(digestionAmount(f)>0&&Math.random()<.45)setEmotion(f,"digest",2.1,1);
+        else{
+          const pool=f.trait==="playful"?["fun","sing","happy"]:f.trait==="curious"?["curious","sing","happy"]:["happy","curious","digest"];
+          setEmotion(f,pool[Math.floor(Math.random()*pool.length)],2.4,1);
+        }
+      }
+
+      function tryBreedFish(a, b, w, h) {
+        if (state.fish.length >= MAX_FISH) return;
+        if (a.sex === b.sex) return;
+        if (a.growth < 0.99 || b.growth < 0.99) return;
+        if (a.hunger > 45 || b.hunger > 45) return;
+        if (a.breedCooldown > 0 || b.breedCooldown > 0) return;
+
+        const cooldownBase = Math.max(5, 28 - state.growthSpeed * 2.2);
+        a.breedCooldown = cooldownBase;
+        b.breedCooldown = cooldownBase;
+
+        const childTier = Math.max(1, Math.min(5, Math.round((a.sizeTier + b.sizeTier) / 2)));
+        const child = createFish({
+          name: `ลูก${a.name.slice(0, 4)}`,
+          headIdx: Math.random() < 0.5 ? a.headIdx : b.headIdx,
+          bodyIdx: Math.random() < 0.5 ? a.bodyIdx : b.bodyIdx,
+          tailIdx: Math.random() < 0.5 ? a.tailIdx : b.tailIdx,
+          sizeTier: childTier,
+          sex: "random",
+          // Inherit the exact food choices of one parent; normalize creates an independent copy.
+          foodPreferences: Math.random() < 0.5 ? a.foodPreferences : b.foodPreferences,
+          // Children inherit one parent's speed setting; it can be adjusted in the manager.
+          swimSpeed: Math.random() < 0.5 ? a.swimSpeed : b.swimSpeed,
+          trait: Math.random() < 0.5 ? a.trait : b.trait,
+          startAsBaby: true,
+          x: (a.x + b.x) * 0.5,
+          y: Math.min(0.75, (a.y + b.y) * 0.5),
+          isOffspring: true
+        });
+        state.fish.push(child);
+        setEmotion(a,"love",3,5);setEmotion(b,"love",3,5);setEmotion(child,"happy",3,4);
+        state.effects.push({
+          type: "heart",
+          x: child.x,
+          y: child.y - 0.03,
+          life: 1.4,
+          maxLife: 1.4
+        });
+      }
+
+      function updateSimulation(dt, w, h) {
+        const clampedDt = Math.max(0,Math.min(dt,0.05));
+
+        // Every food is first displayed exactly at the pointer, then begins its own motion.
+        for (let i = state.foods.length - 1; i >= 0; i--) {
+          const fd = state.foods[i];
+          fd.life -= clampedDt;
+          if (fd.life <= 0) {
+            state.foods.splice(i, 1);
+            continue;
+          }
+          // Show the exact dropped location for a short instant, even at an edge.
+          // No food movement or consumption during this initial display interval.
+          if(fd.placementDelay>0){
+            fd.placementDelay=Math.max(0,fd.placementDelay-clampedDt);
+            continue;
+          }
+          if(fd.kind === "fry"){
+            fd.vx=fd.vx||0.04;
+            fd.phase=(fd.phase||0)+clampedDt*2.8;
+            if(fd.x<=.05)fd.vx=Math.abs(fd.vx);
+            if(fd.x>=.95)fd.vx=-Math.abs(fd.vx);
+            fd.x=Math.max(0,Math.min(1,fd.x+fd.vx*clampedDt));
+            if(fd.y<.14)fd.y=approachValue(fd.y,.14,.055*clampedDt);
+            else if(fd.y>.79)fd.y=approachValue(fd.y,.79,.055*clampedDt);
+            else fd.y=Math.max(.14,Math.min(.79,fd.y+Math.sin(fd.phase)*.023*clampedDt));
+          } else if(fd.kind === "floating"){
+            fd.phase=(fd.phase||0)+clampedDt*1.9;
+            const surface=FOOD_SURFACE_Y+Math.sin(fd.phase)*.003;
+            fd.y=approachValue(fd.y,surface,.055*clampedDt);
+            // Drift in from extreme edges without jumping from the click location.
+            if(fd.x<.04)fd.x=approachValue(fd.x,.04,.035*clampedDt);
+            else if(fd.x>.96)fd.x=approachValue(fd.x,.96,.035*clampedDt);
+            else fd.x=Math.max(.04,Math.min(.96,fd.x+Math.sin(fd.phase*.6)*.007*clampedDt));
+          } else if(fd.kind === "sinking"){
+            fd.y=approachValue(fd.y,FOOD_FLOOR_Y,.064*clampedDt);
+            if(fd.x<.04)fd.x=approachValue(fd.x,.04,.035*clampedDt);
+            if(fd.x>.96)fd.x=approachValue(fd.x,.96,.035*clampedDt);
+          }
+        }
+
+        // Track prey by object until the end of the update, avoiding index mutation mid-loop.
+        const eatenFish=new Set();
+        // Update fish
+        for (let i = state.fish.length - 1; i >= 0; i--) {
+          const f = state.fish[i];
+          if (!f||eatenFish.has(f)) continue;
+
+          if (f.breedCooldown > 0) f.breedCooldown = Math.max(0, f.breedCooldown - clampedDt);
+          if (f.knockTimer > 0) f.knockTimer = Math.max(0, f.knockTimer - clampedDt);
+
+          // Metabolism continues even in live aquarium mode; the simulation speed controls hunger and digestion.
+          updateMetabolism(f,clampedDt);
+          advanceEmotion(f,clampedDt);
+
+          // Hungry fish knocks on glass with "knock-knock" sound
+          if (!state.liveMode && f.hunger >= 80 && f.knockTimer<=0 && Math.random() < clampedDt*.10) {
+            f.knockTimer = 0.75;
+            state.effects.push({
+              type: "knock",
+              x: f.x,
+              y: f.y,
+              life: 0.7,
+              maxLife: 0.7
+            });
+            playKnockSound();
+          }
+
+          let targetX = null;
+          let targetY = null;
+
+          // At satiety above 80%, fish never pursue or consume food.
+          if (canFeedNow(f) && state.foods.length > 0) {
+            let bestDist = Infinity;
+            let bestIdx = -1;
+            for (let j = 0; j < state.foods.length; j++) {
+              const fd = state.foods[j];
+              if (fd.placementDelay>0 || !canEatFood(f,fd.kind)) continue;
+              const dx = fd.x - f.x;
+              const dy = fd.y - f.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = j;
+              }
+            }
+            if (bestIdx >= 0) {
+              const targetFood = state.foods[bestIdx];
+              targetX = targetFood.x;
+              targetY = targetFood.y;
+              setEmotion(f,"hungry",1.8,2);
+              if (bestDist < 0.045) {
+                state.foods.splice(bestIdx, 1);
+                handleFishEatenMeal(f, targetFood.kind === "fry" ? 36 : 26);
+                targetX = null;
+                targetY = null;
+              }
+            }
+          }
+
+          // Optional hunting. Prefer supplied food; only fry eaters can attack a tank fish 2+ size tiers smaller.
+          if(state.eatFriends&&targetX===null&&canFeedNow(f)&&canEatFood(f,"fry")){
+            let prey=null,best=Infinity;
+            for(const other of state.fish){
+              if(other===f||eatenFish.has(other)||f.sizeTier-other.sizeTier<2)continue;
+              // A very young predator should not swallow a visibly larger fish.
+              if(getFishPixelRadius(f,w,h)<getFishPixelRadius(other,w,h))continue;
+              const distance=Math.hypot(other.x-f.x,other.y-f.y);
+              if(distance<best){best=distance;prey=other;}
+            }
+            if(prey){
+              targetX=prey.x;targetY=prey.y;setEmotion(f,"fierce",1.9,3);setEmotion(prey,"surprised",1.6,2);
+              if(best<.045){eatenFish.add(prey);handleFishEatenMeal(f,45);targetX=targetY=null;}
+            }
+          }
+
+          // Playful pointer attraction
+          if (targetX === null && state.pointer.active && f.trait === "playful" && state.pointer.x !== null) {
+            const dx = state.pointer.x - f.x;
+            const dy = state.pointer.y - f.y;
+            if (Math.hypot(dx, dy) < 0.25) {
+              targetX = state.pointer.x;
+              targetY = state.pointer.y;
+              setEmotion(f,"fun",1.8,2);
+            }
+          }
+
+          // Velocity is stored in base-speed units for compatibility with older saved tanks.
+          // Apply each fish's factor to travel and response; hunger/growth clocks are unaffected.
+          const movementFactor=swimFactor(f);
+          const steerRate=Math.min(1,clampedDt*4*Math.sqrt(movementFactor));
+          if (targetX !== null && targetY !== null) {
+            const dx = targetX - f.x;
+            const dy = targetY - f.y;
+            const len = Math.max(0.001, Math.hypot(dx, dy));
+            const speed = 0.16;
+            f.vx += ((dx / len) * speed - f.vx) * steerRate;
+            f.vy += ((dy / len) * speed - f.vy) * steerRate;
+          } else {
+            if (Math.random() < clampedDt * 0.8) {
+              f.vx += (Math.random() - 0.5) * 0.08;
+              f.vy += (Math.random() - 0.5) * 0.05;
+            }
+            f.vx = Math.max(-0.11, Math.min(0.11, f.vx));
+            f.vy = Math.max(-0.06, Math.min(0.06, f.vy));
+          }
+
+          f.x += f.vx * clampedDt * movementFactor;
+          f.y += f.vy * clampedDt * movementFactor;
+
+          if (f.x < 0.06) { f.x = 0.06; f.vx = Math.abs(f.vx); }
+          if (f.x > 0.94) { f.x = 0.94; f.vx = -Math.abs(f.vx); }
+          if (f.y < 0.13) { f.y = 0.13; f.vy = Math.abs(f.vy); }
+          if (f.y > 0.79) { f.y = 0.79; f.vy = -Math.abs(f.vy); }
+
+          if (Math.abs(f.vx) > 0.01) {
+            f.facing = f.vx >= 0 ? 1 : -1;
+          }
+        }
+
+        if(eatenFish.size){state.fish=state.fish.filter(f=>!eatenFish.has(f));saveState();}
+        // Breeding check when adult fish meet
+        for (let i = 0; i < state.fish.length; i++) {
+          for (let j = i + 1; j < state.fish.length; j++) {
+            const a = state.fish[i];
+            const b = state.fish[j];
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 0.06) {
+              tryBreedFish(a, b, w, h);
+            }
+          }
+        }
+
+        // Update visual effects
+        for (let i = state.effects.length - 1; i >= 0; i--) {
+          const ef = state.effects[i];
+          ef.life -= clampedDt;
+          ef.y -= 0.03 * clampedDt;
+          if (ef.life <= 0) state.effects.splice(i, 1);
+        }
+
+        updateTopHudBadges();
+      }
+
+      let lastFrameTime = performance.now();
+      let hudSyncAccum = 0;
+      function frameLoop(now) {
+        const dt = (now - lastFrameTime) / 1000;
+        lastFrameTime = now;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+
+        if (!studioModal.classList.contains("open") && !fishManagerModal.classList.contains("open") && !decorStudio.classList.contains("open")) updateSimulation(dt, w, h);
+        updateLiveControl(now);
+        drawAquariumBackground(w, h, now / 1000);
+        state.decors.forEach((d) => drawDecorItem(d, w, h, now / 1000));
+        state.foods.forEach((fd) => drawFoodItem(fd, w, h));
+        state.fish.forEach((f) => drawFishEntity(f, w, h, now / 1000));
+        drawEffects(w, h);
+
+        hudSyncAccum += dt;
+        if (hudSyncAccum > 1.5) {
+          hudSyncAccum = 0;
+          saveState();
+        }
+        requestAnimationFrame(frameLoop);
+      }
+
+      // ==========================================
+      // 6. CANVAS POINTER INTERACTIONS (FEED & DECOR)
+      // ==========================================
+      function getPointerNorm(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches && e.touches[0] ? e.touches[0].clientY : e.clientY;
+        return {
+          x: Math.max(0,Math.min(1,(clientX-rect.left)/Math.max(1,rect.width))),
+          y: Math.max(0,Math.min(1,(clientY-rect.top)/Math.max(1,rect.height)))
+        };
+      }
+
+      function onCanvasDown(e) {
+        unlockAudio();
+        const pt = getPointerNorm(e);
+        state.pointer = { x: pt.x, y: pt.y, active: true };
+
+        if(state.decorMode){
+          state.pointer.active=false;
+          if(state.pendingDecor){placePendingDecor(pt);return;}
+          const hit=hitDecor(pt,window.innerWidth,window.innerHeight);
+          state.selectedDecorId=hit?.id||null;state.draggingDecorId=hit?.id||null;
+          if(hit){state.dragOffset={x:pt.x-hit.x,y:pt.y-hit.y};if(e.pointerId!==undefined)canvas.setPointerCapture?.(e.pointerId);}
+          refreshDecorSelection();return;
+        }
+
+        // Feeding is independent from pointer play: a click never lures a fish to an ineligible food.
+        state.pointer.active=false;
+        const foodKind=state.foodType;
+        state.foods.push({
+          kind: foodKind,
+          x: pt.x,
+          y: pt.y,
+          placementDelay: 0.12,
+          life: foodKind==="sinking"?40:25,
+          vx: (Math.random()>.5?1:-1)*(.045+Math.random()*.035), phase:Math.random()*6.28
+        });
+      }
+
+      function onCanvasMove(e) {
+        const pt = getPointerNorm(e);
+        state.pointer.x = pt.x;
+        state.pointer.y = pt.y;
+        // Dragging intentionally remains an interaction for playful fish.
+        if(!state.decorMode) state.pointer.active=Boolean(e.buttons&1);
+
+        if (state.decorMode && state.draggingDecorId) {
+          const d = state.decors.find((item) => item.id === state.draggingDecorId);
+          if (d) {
+            d.x = Math.max(0.04, Math.min(0.96, pt.x - state.dragOffset.x));
+            d.y = Math.max(0.22, Math.min(0.93, pt.y - state.dragOffset.y));
+          }
+        }
+      }
+
+      function onCanvasUp() {
+        state.pointer.active = false;
+        if (state.draggingDecorId) {
+          state.draggingDecorId = null;
+          saveState();
+        }
+      }
+
+      canvas.addEventListener("pointerdown", onCanvasDown);
+      canvas.addEventListener("pointermove", onCanvasMove);
+      window.addEventListener("pointerup", onCanvasUp);
+      window.addEventListener("pointercancel",onCanvasUp);
+
+      // ==========================================
+      // 7. Three-layer fish editor. Each part is independently editable and draggable.
+      const studioModal=document.getElementById("studioModal");
+      const drawCanvas=document.getElementById("drawCanvas");
+      const dctx=drawCanvas.getContext("2d",{willReadFrequently:true});
+      const headSelect=document.getElementById("headSelect");
+      const bodySelect=document.getElementById("bodySelect");
+      const tailSelect=document.getElementById("tailSelect");
+      const selects={head:headSelect,body:bodySelect,tail:tailSelect};
+      const lists={head:HEAD_PARTS,body:BODY_PARTS,tail:TAIL_PARTS};
+      const layerOrder=["tail","body","head"];
+      const layerNames={head:"หัว",body:"ลำตัว",tail:"หาง"};
+      const defaultOffsets={tail:{x:-60,y:0},body:{x:0,y:0},head:{x:62,y:0}};
+      const layers={};
+      for(const slot of layerOrder){
+        const cv=document.createElement("canvas");cv.width=520;cv.height=320;
+        layers[slot]={canvas:cv,ctx:cv.getContext("2d",{willReadFrequently:true}),x:defaultOffsets[slot].x,y:0};
+      }
+      let activeLayer="body", soloLayer=false, drawTool="brush", drawColor="#fb923c", brushSize=10, gesture=null, undoStack=[],redoStack=[];
+      const PALETTE=["#fb923c","#f97316","#facc15","#22c55e","#10b981","#06b6d4","#38bdf8","#3b82f6","#8b5cf6","#e879f9","#ec4899","#f43f5e","#ef4444","#9ca3af","#1e293b","#ffffff"];
+      const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+      function populatePartSelect(selectEl,partsList){
+        partsList.forEach((p,idx)=>{const opt=document.createElement("option");opt.value=idx;opt.textContent=(idx+1)+". "+p.name;selectEl.appendChild(opt);});
+      }
+      for(const slot of layerOrder)populatePartSelect(selects[slot],lists[slot]);
+      function updateEditor(){
+        dctx.clearRect(0,0,520,320);
+        for(const slot of layerOrder){
+          if(soloLayer&&slot!==activeLayer)continue;
+          const l=layers[slot];dctx.drawImage(l.canvas,l.x,l.y);
+        }
+        if(drawTool==="move"){
+          const l=layers[activeLayer],bounds=getBounds(l.canvas);
+          if(bounds){
+            dctx.save();dctx.strokeStyle="#0891b2";dctx.lineWidth=1.5;dctx.setLineDash([6,4]);
+            dctx.strokeRect(bounds.x+l.x-4,bounds.y+l.y-4,bounds.w+8,bounds.h+8);dctx.restore();
+          }
+        }
+        document.querySelectorAll("[data-layer]").forEach(b=>b.classList.toggle("active",b.dataset.layer===activeLayer));
+        document.getElementById("soloLayerBtn").classList.toggle("active",soloLayer);
+        document.getElementById("soloLayerBtn").textContent=soloLayer?"แสดงทั้งตัว":"แยกดูส่วนนี้";
+        const l=layers[activeLayer];
+        document.getElementById("layerStatus").textContent=(soloLayer?"แยกดู · ":"")+"กำลังแก้ "+layerNames[activeLayer]+" (X "+Math.round(l.x)+", Y "+Math.round(l.y)+")";
+        document.getElementById("undoBtn").disabled=!undoStack.length;
+        document.getElementById("redoBtn").disabled=!redoStack.length;
+      }
+      function getBounds(cv){
+        const c=cv.getContext("2d",{willReadFrequently:true}),a=c.getImageData(0,0,cv.width,cv.height).data;
+        let minX=cv.width,minY=cv.height,maxX=-1,maxY=-1;
+        for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++)if(a[(y*cv.width+x)*4+3]>12){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
+        return maxX<0?null:{x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1};
+      }
+      function makeFoodChoices(container,selected,prefix){
+        const inputs=[];
+        for(const type of FOOD_TYPES){
+          const label=document.createElement("label");label.className="food-choice";
+          const input=document.createElement("input");input.type="checkbox";input.id=prefix+"-"+type.id;input.value=type.id;input.checked=selected.includes(type.id);
+          const text=document.createElement("span");text.textContent=type.icon+" "+type.label;
+          label.append(input,text);container.appendChild(label);inputs.push(input);
+        }
+        return inputs;
+      }
+      function readFoodChoices(inputs){return inputs.filter(input=>input.checked).map(input=>input.value);}
+      const studioFoodInputs=makeFoodChoices(document.getElementById("studioFoodChoices"),["floating","sinking"],"studio-food");
+      const studioFoodError=document.getElementById("studioFoodError");
+      studioFoodInputs.forEach(input=>input.addEventListener("change",()=>{studioFoodError.textContent=readFoodChoices(studioFoodInputs).length?"":"กรุณาเลือกอาหารอย่างน้อย 1 ประเภท";}));
+      function snapshot(){
+        return {active:activeLayer,solo:soloLayer,fishName:document.getElementById("fishNameInput").value, parts:layerOrder.map(slot=>{
+          const l=layers[slot];return {slot,x:l.x,y:l.y,idx:selects[slot].value,pixels:l.ctx.getImageData(0,0,520,320)};
+        })};
+      }
+      function pushUndoSnapshot(){
+        undoStack.push(snapshot());if(undoStack.length>18)undoStack.shift();redoStack=[];
+      }
+      function restoreSnapshot(snap){
+        for(const p of snap.parts){const l=layers[p.slot];l.x=p.x;l.y=p.y;l.ctx.putImageData(p.pixels,0,0);selects[p.slot].value=p.idx;}
+        activeLayer=snap.active;soloLayer=snap.solo;
+        document.getElementById("fishNameInput").value=snap.fishName;
+        syncPartLabels();updateEditor();
+      }
+      function renderSinglePartPreview(slot) {
+        const idx=Number(selects[slot].value)||0;
+        const cv=document.getElementById(slot+"PreviewCanvas"),c=cv.getContext("2d");
+        c.clearRect(0,0,cv.width,cv.height);c.save();c.translate(cv.width/2,cv.height/2);c.scale(.78,.78);c.translate(-50,-50);renderPartShape(c,slot,idx,lists[slot][idx].color);c.restore();
+        document.getElementById(slot+"NameLabel").textContent=(idx+1)+". "+lists[slot][idx].name;
+      }
+      function syncPartLabels(){for(const slot of layerOrder)renderSinglePartPreview(slot);}
+      function stampLayer(slot,outlineOnly=false){
+        const l=layers[slot],idx=Number(selects[slot].value)||0;
+        l.ctx.clearRect(0,0,520,320);
+        l.ctx.save();l.ctx.translate(260,160);l.ctx.scale(2,2);l.ctx.translate(-50,-50);
+        renderPartShape(l.ctx,slot,idx,lists[slot][idx].color,outlineOnly);l.ctx.restore();
+      }
+      function stampCompositeParts(outlineOnly,record=true){
+        if(record)pushUndoSnapshot();
+        for(const slot of layerOrder)stampLayer(slot,outlineOnly);
+        syncPartLabels();updateEditor();
+      }
+      // Use choice before selection change in undo: restore old selection from priorIndex.
+      const priorIndex={head:"0",body:"0",tail:"0"};
+      function changePart(slot,newValue){
+        selects[slot].value=priorIndex[slot];
+        pushUndoSnapshot();
+        selects[slot].value=String(newValue);priorIndex[slot]=String(newValue);
+        activeLayer=slot;stampLayer(slot);syncPartLabels();updateEditor();
+      }
+      function resetPositions(){
+        const off=presetOffsets({headIdx:Number(headSelect.value),bodyIdx:Number(bodySelect.value),tailIdx:Number(tailSelect.value)});
+        for(const slot of layerOrder){layers[slot].x=Math.round(off[slot]*2);layers[slot].y=0;}
+      }
+      for(const slot of layerOrder){
+        selects[slot].addEventListener("change",()=>changePart(slot,selects[slot].value));
+        const cap=slot[0].toUpperCase()+slot.slice(1);
+        document.getElementById("prev"+cap+"Btn").addEventListener("click",()=>changePart(slot,(Number(selects[slot].value)+PART_COUNT-1)%PART_COUNT));
+        document.getElementById("next"+cap+"Btn").addEventListener("click",()=>changePart(slot,(Number(selects[slot].value)+1)%PART_COUNT));
+      }
+      function setDrawTool(tool){
+        drawTool=tool;
+        const ids={brush:"toolBrush",fill:"toolFill",eraser:"toolEraser",move:"toolMove"};
+        Object.keys(ids).forEach(k=>document.getElementById(ids[k]).classList.toggle("active",tool===k));
+        drawCanvas.style.cursor=tool==="move"?"grab":"crosshair";updateEditor();
+      }
+      function initPalette(){
+        const row=document.getElementById("paletteRow");
+        PALETTE.forEach((hex,idx)=>{
+          const sw=document.createElement("button");sw.type="button";sw.className="color-swatch"+(idx===0?" selected":"");
+          sw.style.background=hex;sw.setAttribute("aria-label","สี "+hex);
+          sw.addEventListener("click",()=>{drawColor=hex;row.querySelectorAll(".color-swatch").forEach(el=>el.classList.remove("selected"));sw.classList.add("selected");if(drawTool==="eraser"||drawTool==="move")setDrawTool("brush");});
+          row.appendChild(sw);
+        });
+      }
+      function getDrawCoords(e){
+        const r=drawCanvas.getBoundingClientRect();return {x:(e.clientX-r.left)*520/r.width,y:(e.clientY-r.top)*320/r.height};
+      }
+      function partAt(pt){
+        if(soloLayer)return activeLayer;
+        const hit=slot=>{
+          const l=layers[slot],x=Math.floor(pt.x-l.x),y=Math.floor(pt.y-l.y);
+          return x>=0&&x<520&&y>=0&&y<320&&l.ctx.getImageData(x,y,1,1).data[3]>20;
+        };
+        if(hit(activeLayer))return activeLayer;
+        return [...layerOrder].reverse().find(hit)||activeLayer;
+      }
+      function constrainLayer(l,x,y,bounds){
+        if(!bounds){l.x=clamp(x,-170,170);l.y=clamp(y,-110,110);return;}
+        l.x=clamp(x,8-bounds.x,512-(bounds.x+bounds.w));
+        l.y=clamp(y,8-bounds.y,312-(bounds.y+bounds.h));
+      }
+      function brushStroke(l,a,b){
+        const c=l.ctx;c.save();c.lineCap="round";c.lineJoin="round";c.lineWidth=brushSize;
+        c.strokeStyle=drawColor;if(drawTool==="eraser")c.globalCompositeOperation="destination-out";
+        c.beginPath();c.moveTo(a.x-l.x,a.y-l.y);c.lineTo(b.x-l.x+.01,b.y-l.y+.01);c.stroke();c.restore();
+      }
+      function floodFillAt(l,x,y){
+        x=Math.floor(x-l.x);y=Math.floor(y-l.y);if(x<0||y<0||x>=520||y>=320)return;
+        const im=l.ctx.getImageData(0,0,520,320),data=im.data,seed=y*520+x,base=data.slice(seed*4,seed*4+4);
+        const v=parseInt(drawColor.slice(1),16),rgba=[v>>16,(v>>8)&255,v&255,255];
+        if(base.every((n,i)=>Math.abs(n-rgba[i])<4))return;
+        const visited=new Uint8Array(520*320),queue=new Int32Array(520*320);
+        let read=0,write=0,edge=false;queue[write++]=seed;visited[seed]=1;
+        const match=p=>{const i=p*4;return base[3]<12?data[i+3]<12:Math.abs(data[i+3]-base[3])<40&&Math.abs(data[i]-base[0])<48&&Math.abs(data[i+1]-base[1])<48&&Math.abs(data[i+2]-base[2])<48};
+        function enqueue(p){if(!visited[p]&&match(p)){visited[p]=1;queue[write++]=p;}}
+        while(read<write){
+          const p=queue[read++],px=p%520,py=(p/520)|0;
+          if(px===0||px===519||py===0||py===319)edge=true;
+          if(px>0)enqueue(p-1);if(px<519)enqueue(p+1);if(py>0)enqueue(p-520);if(py<319)enqueue(p+520);
+        }
+        if(base[3]<12&&edge)return false;
+        for(let i=0;i<write;i++)data.set(rgba,queue[i]*4);
+        l.ctx.putImageData(im,0,0);return true;
+      }
+      document.querySelectorAll("[data-layer]").forEach(b=>b.addEventListener("click",()=>{activeLayer=b.dataset.layer;updateEditor();}));
+      document.getElementById("soloLayerBtn").addEventListener("click",()=>{soloLayer=!soloLayer;updateEditor();});
+      document.getElementById("toolMove").addEventListener("click",()=>setDrawTool("move"));
+      document.getElementById("toolBrush").addEventListener("click",()=>setDrawTool("brush"));
+      document.getElementById("toolFill").addEventListener("click",()=>setDrawTool("fill"));
+      document.getElementById("toolEraser").addEventListener("click",()=>setDrawTool("eraser"));
+      document.getElementById("resetLayoutBtn").addEventListener("click",()=>{pushUndoSnapshot();resetPositions();updateEditor();});
+      document.querySelectorAll("[data-nudge]").forEach(b=>b.addEventListener("click",()=>{
+        const [dx,dy]=b.dataset.nudge.split(",").map(Number),l=layers[activeLayer];
+        pushUndoSnapshot();constrainLayer(l,l.x+dx,l.y+dy,getBounds(l.canvas));updateEditor();
+      }));
+      document.getElementById("customColor").addEventListener("input",e=>{
+        drawColor=e.target.value;document.querySelectorAll(".color-swatch").forEach(b=>b.classList.remove("selected"));
+        if(drawTool==="eraser"||drawTool==="move")setDrawTool("brush");
+      });
+      document.getElementById("stampOutlineBtn").addEventListener("click",()=>stampCompositeParts(true));
+      document.getElementById("stampColorBtn").addEventListener("click",()=>stampCompositeParts(false));
+      document.getElementById("clearDrawBtn").addEventListener("click",()=>{pushUndoSnapshot();layers[activeLayer].ctx.clearRect(0,0,520,320);updateEditor();});
+      document.getElementById("clearAllDrawBtn").addEventListener("click",()=>{pushUndoSnapshot();for(const slot of layerOrder)layers[slot].ctx.clearRect(0,0,520,320);updateEditor();});
+      document.getElementById("undoBtn").addEventListener("click",()=>{
+        if(!undoStack.length)return;redoStack.push(snapshot());restoreSnapshot(undoStack.pop());for(const slot of layerOrder)priorIndex[slot]=selects[slot].value;
+      });
+      document.getElementById("redoBtn").addEventListener("click",()=>{
+        if(!redoStack.length)return;undoStack.push(snapshot());restoreSnapshot(redoStack.pop());for(const slot of layerOrder)priorIndex[slot]=selects[slot].value;
+      });
+      const RANDOM_NAME_FIRST=["ฟอง","มุก","ดาว","สาย","เกล็ด","คลื่น","เมฆ","นที","ปุย","เจ้า","รุ้ง","วายุ","น้ำ","จันทร์","เพชร","ทอง","ไอ","พริ้ม","ใบ","ประกาย","ไข่","ชาช่า"];
+      const RANDOM_NAME_LAST=["ฟ้า","เงิน","ทอง","น้อย","มังกร","รุ้ง","คราม","ทะเล","แก้ว","หวาน","สายลม","จิ๋ว","ตะวัน","มุก","หมอก","ส้ม","เปลว","เกลียว","มณี","นิล","นุ่ม","ซ่า"];
+      const pickRandom=items=>items[Math.floor(Math.random()*items.length)];
+      function randomFishName(current){
+        const used=new Set(state.fish.map(f=>f.name));used.add(current);
+        for(let attempts=0;attempts<80;attempts++){
+          const name=pickRandom(RANDOM_NAME_FIRST)+pickRandom(RANDOM_NAME_LAST);
+          if(!used.has(name))return name;
+        }
+        for(let i=1;i<=999;i++){const name="ปลาน้อย"+i;if(!used.has(name))return name;}
+        return "ปลาน้อย";
+      }
+      document.getElementById("randomFishBtn").addEventListener("click",()=>{
+        pushUndoSnapshot();
+        const old=layerOrder.map(slot=>Number(selects[slot].value));
+        const chosen=layerOrder.map(()=>Math.floor(Math.random()*PART_COUNT));
+        if(chosen.every((value,i)=>value===old[i]))chosen[0]=(chosen[0]+1)%PART_COUNT;
+        layerOrder.forEach((slot,i)=>{selects[slot].value=String(chosen[i]);priorIndex[slot]=String(chosen[i]);});
+        const name=document.getElementById("fishNameInput");name.value=randomFishName(name.value);
+        resetPositions();soloLayer=false;activeLayer="body";stampCompositeParts(false,false);
+      });
+      document.getElementById("hornbillPresetBtn").addEventListener("click",()=>{
+        pushUndoSnapshot();for(const slot of layerOrder){selects[slot].value="25";priorIndex[slot]="25";}
+        document.getElementById("fishNameInput").value="นกเงือก";resetPositions();soloLayer=false;activeLayer="body";stampCompositeParts(false,false);
+      });
+      drawCanvas.addEventListener("pointerdown",e=>{
+        if(gesture||e.button>0)return;e.preventDefault();const pt=getDrawCoords(e);
+        pushUndoSnapshot();
+        if(drawTool==="move")activeLayer=partAt(pt);
+        const l=layers[activeLayer];
+        if(drawTool==="fill"){const ok=floodFillAt(l,pt.x,pt.y);updateEditor();if(ok===false)document.getElementById("layerStatus").textContent="เทสีในเส้นปิดของชิ้นส่วนที่เลือก";return;}
+        gesture={id:e.pointerId,slot:activeLayer,pt,last:pt,x:l.x,y:l.y,bounds:drawTool==="move"?getBounds(l.canvas):null};
+        drawCanvas.setPointerCapture(e.pointerId);
+        if(drawTool!=="move")brushStroke(l,pt,pt);
+        drawCanvas.style.cursor=drawTool==="move"?"grabbing":"crosshair";updateEditor();
+      });
+      drawCanvas.addEventListener("pointermove",e=>{
+        if(!gesture||gesture.id!==e.pointerId)return;
+        const pt=getDrawCoords(e),l=layers[gesture.slot];
+        if(drawTool==="move")constrainLayer(l,gesture.x+pt.x-gesture.pt.x,gesture.y+pt.y-gesture.pt.y,gesture.bounds);
+        else brushStroke(l,gesture.last,pt);
+        gesture.last=pt;updateEditor();
+      });
+      function finishGesture(e){if(gesture&&gesture.id===e.pointerId){gesture=null;drawCanvas.style.cursor=drawTool==="move"?"grab":"crosshair";}}
+      ["pointerup","pointercancel","lostpointercapture"].forEach(n=>drawCanvas.addEventListener(n,finishGesture));
+      const brushRange=document.getElementById("brushSizeRange");
+      brushRange.addEventListener("input",()=>{brushSize=Number(brushRange.value)||10;document.getElementById("brushSizeVal").textContent=brushSize+"px";});
+      function exportTransparentSpriteFromDrawCanvas(){
+        const full=document.createElement("canvas");full.width=520;full.height=320;const c=full.getContext("2d",{willReadFrequently:true});
+        for(const slot of layerOrder){const l=layers[slot];c.drawImage(l.canvas,l.x,l.y);}
+        const b=getBounds(full);if(!b)return null;
+        const out=document.createElement("canvas");out.width=b.w+4;out.height=b.h+4;out.getContext("2d").drawImage(full,b.x,b.y,b.w,b.h,2,2,b.w,b.h);
+        return out.toDataURL("image/png");
+      }
+      document.getElementById("releaseFishBtn").addEventListener("click",()=>{
+        if(state.fish.length>=MAX_FISH){alert("ตู้ปลาเต็มแล้ว กรุณาจัดการปลาก่อน");return;}
+        const selectedFood=readFoodChoices(studioFoodInputs);
+        if(!selectedFood.length){studioFoodError.textContent="กรุณาเลือกอาหารอย่างน้อย 1 ประเภทก่อนปล่อยปลา";studioFoodInputs[0].focus();return;}
+        studioFoodError.textContent="";
+        const customSprite=exportTransparentSpriteFromDrawCanvas();
+        if(!customSprite){alert("กรุณาวาดปลา หรือเลือกชิ้นส่วนอย่างน้อย 1 ส่วน");return;}
+        const hi=Number(headSelect.value),bi=Number(bodySelect.value),ti=Number(tailSelect.value);
+        const nameInput=document.getElementById("fishNameInput");
+        const newFish=createFish({name:nameInput.value.trim()||HEAD_PARTS[hi].name,headIdx:hi,bodyIdx:bi,tailIdx:ti,
+          sizeTier:Number(document.getElementById("fishTierSelect").value)||3,sex:document.getElementById("fishSexSelect").value,
+          foodPreferences:selectedFood,swimSpeed:document.getElementById("fishSwimSpeedSelect").value,trait:document.getElementById("fishTraitSelect").value,spriteDataUrl:customSprite,startAsBaby:true});
+        state.fish.push(newFish);
+        const saved=saveState();updateTopHudBadges();studioModal.classList.remove("open");nameInput.value="";
+        if(!saved)alert("เพิ่มปลาแล้ว แต่บันทึกลงเบราว์เซอร์ไม่สำเร็จ");
+      });
+      document.getElementById("openStudioBtn").addEventListener("click",()=>{unlockAudio();if(state.decorMode)setDecorMode(false);studioModal.classList.add("open");updateEditor();});
+      document.getElementById("closeStudioBtn").addEventListener("click",()=>studioModal.classList.remove("open"));
+      resetPositions();stampCompositeParts(false,false);
+
+      const decorPanel=document.getElementById("decorPanel"),decorBtn=document.getElementById("decorModeBtn");
+      const decorStatus=document.getElementById("decorStatus"),decorGrid=document.getElementById("decorCatalog");
+      const decorList=document.getElementById("decorPlacedList"),decorSize=document.getElementById("decorScale");
+      const decorRemove=document.getElementById("removeDecorBtn");
+      const decorStudio=document.getElementById("decorStudioModal"),decorDraw=document.getElementById("decorDrawCanvas");
+      const decorDrawCtx=decorDraw.getContext("2d",{willReadFrequently:true});
+      let decorTool="brush",decorColor="#22c55e",decorBrush=12,decorGesture=null,decorUndo=[],decorRedo=[];
+      const MAX_DECORS=60,MAX_CUSTOM_DECORS=30;
+      function showDecorTab(tab){
+        document.getElementById("decorCatalogTab").classList.toggle("active",tab==="catalog");
+        document.getElementById("decorPlacedTab").classList.toggle("active",tab==="placed");
+        decorGrid.hidden=tab!=="catalog";decorList.hidden=tab!=="placed";
+      }
+      function decorPreview(d,cv){
+        const c=cv.getContext("2d");
+        function render(){
+          c.clearRect(0,0,cv.width,cv.height);const img=decorImage(d);
+          if(!img||d.kind==="custom"&&!(img.complete&&img.naturalWidth>0))return;
+          const iw=d.kind==="custom"?img.naturalWidth:img.width,ih=d.kind==="custom"?img.naturalHeight:img.height;
+          const f=Math.min((cv.width-10)/iw,(cv.height-8)/ih);
+          c.drawImage(img,(cv.width-iw*f)/2,(cv.height-ih*f)/2,iw*f,ih*f);
+        }
+        decorImage(d,render);render();
+      }
+      function refreshDecorSelection(message){
+        const selected=state.decors.find(d=>d.id===state.selectedDecorId);
+        decorRemove.disabled=!selected;decorSize.disabled=!selected;
+        decorSize.value=String(Math.round((selected?.scale||1)*100));
+        document.getElementById("decorScaleValue").textContent=decorSize.value+"%";
+        document.getElementById("decorPlacedTab").textContent="ในตู้ ("+state.decors.length+")";
+        for(const child of decorList.children)child.classList.toggle("active",child.dataset?.decorId===state.selectedDecorId);
+        for(const child of decorGrid.children)child.classList.toggle("active",child.dataset?.decorKey===state.pendingDecor?.key);
+        if(message)decorStatus.textContent=message;
+        else if(state.pendingDecor)decorStatus.textContent="เลือกแล้ว: "+state.pendingDecor.name+" — แตะตำแหน่งในตู้เพื่อวาง";
+        else if(selected)decorStatus.textContent="เลือก "+getDecorationName(selected)+" — ลากย้าย ปรับขนาด หรือลบได้";
+        else decorStatus.textContent="เลือกของแต่งด้านล่าง หรือแตะชิ้นที่อยู่ในตู้";
+      }
+      function armDecor(item){
+        if(state.decors.length>=MAX_DECORS){refreshDecorSelection("ตู้มีของแต่งเต็ม "+MAX_DECORS+" ชิ้นแล้ว");return;}
+        state.pendingDecor={kind:item.kind,name:item.name,templateId:item.templateId||null,key:item.key||item.kind};
+        state.selectedDecorId=null;state.draggingDecorId=null;refreshDecorSelection();
+        // Collapse the panel into a narrow placement banner so the whole tank is accessible on phones.
+        decorPanel.classList.add("placing");
+        document.getElementById("decorPlacementHint").textContent="แตะตู้เพื่อวาง "+item.name;
+      }
+      function buildDecorCatalog(){
+        decorGrid.replaceChildren();
+        const items=[...DECOR_PRESETS,...state.customDecors.map(t=>({kind:"custom",name:t.name,templateId:t.id,key:t.id}))];
+        for(const item of items){
+          const btn=document.createElement("button");btn.className="decor-tile";btn.type="button";btn.dataset.decorKey=item.key||item.kind;
+          const cv=document.createElement("canvas");cv.width=112;cv.height=80;decorPreview(item,cv);
+          const title=document.createElement("span");title.textContent=item.name;
+          btn.append(cv,title);btn.addEventListener("click",()=>armDecor(item));decorGrid.appendChild(btn);
+        }
+        document.getElementById("decorCatalogTab").textContent="คลังของแต่ง ("+items.length+")";
+        refreshDecorSelection();
+      }
+      function renderPlacedDecor(){
+        decorList.replaceChildren();
+        if(!state.decors.length){const e=document.createElement("p");e.className="hint";e.textContent="ยังไม่มีของแต่งในตู้";decorList.appendChild(e);}
+        state.decors.forEach((d,i)=>{
+          const row=document.createElement("button");row.type="button";row.className="decor-list-item";row.dataset.decorId=d.id;
+          const cv=document.createElement("canvas");cv.width=70;cv.height=48;decorPreview(d,cv);
+          const name=document.createElement("span");name.textContent=(i+1)+". "+getDecorationName(d);
+          row.append(cv,name);row.addEventListener("click",()=>{state.pendingDecor=null;state.selectedDecorId=d.id;decorPanel.classList.remove("placing");refreshDecorSelection();});
+          decorList.appendChild(row);
+        });
+        refreshDecorSelection();
+      }
+      function setDecorMode(open){
+        state.decorMode=open;decorBtn.classList.toggle("active",open);decorPanel.classList.toggle("open",open);
+        decorPanel.classList.remove("placing");state.pendingDecor=null;state.draggingDecorId=null;
+        if(open){showDecorTab("catalog");buildDecorCatalog();renderPlacedDecor();}
+        else{state.selectedDecorId=null;saveState();}
+      }
+      function placePendingDecor(pt){
+        const item=state.pendingDecor;if(!item||state.decors.length>=MAX_DECORS)return false;
+        const d={id:"d_"+Math.random().toString(36).slice(2,10),kind:item.kind,x:Math.max(.04,Math.min(.96,pt.x)),y:Math.max(.22,Math.min(.93,pt.y)),scale:1};
+        if(item.kind==="custom")d.templateId=item.templateId;
+        state.decors.push(d);state.selectedDecorId=d.id;state.pendingDecor=null;decorPanel.classList.remove("placing");renderPlacedDecor();
+        saveState();refreshDecorSelection("วาง "+item.name+" แล้ว · เลือกชิ้นอื่น หรือลากย้ายได้");return true;
+      }
+      decorBtn.addEventListener("click",()=>setDecorMode(!state.decorMode));
+      document.getElementById("closeDecorPanel").addEventListener("click",()=>setDecorMode(false));
+      document.getElementById("cancelDecorPlacement").addEventListener("click",()=>{state.pendingDecor=null;decorPanel.classList.remove("placing");refreshDecorSelection();});
+      document.getElementById("decorCatalogTab").addEventListener("click",()=>showDecorTab("catalog"));
+      document.getElementById("decorPlacedTab").addEventListener("click",()=>{renderPlacedDecor();showDecorTab("placed");});
+      decorSize.addEventListener("input",()=>{const d=state.decors.find(x=>x.id===state.selectedDecorId);if(!d)return;d.scale=Math.max(.35,Math.min(2.25,Number(decorSize.value)/100));document.getElementById("decorScaleValue").textContent=Math.round(d.scale*100)+"%";});
+      decorSize.addEventListener("change",saveState);
+      decorRemove.addEventListener("click",()=>{
+        const d=state.decors.find(x=>x.id===state.selectedDecorId);if(!d)return;
+        state.decors=state.decors.filter(x=>x.id!==d.id);state.selectedDecorId=null;state.draggingDecorId=null;saveState();renderPlacedDecor();refreshDecorSelection("ลบ "+getDecorationName(d)+" แล้ว");
+      });
+      // Clear, brush, eraser, enclosed flood fill, palette and history for custom decor.
+      function decorSnapshot(){return decorDrawCtx.getImageData(0,0,decorDraw.width,decorDraw.height)}
+      function pushDecorUndo(){decorUndo.push(decorSnapshot());if(decorUndo.length>18)decorUndo.shift();decorRedo=[];syncDecorTools()}
+      function syncDecorTools(){
+        for(const [id,t] of [["decorBrushBtn","brush"],["decorFillBtn","fill"],["decorEraserBtn","eraser"]])document.getElementById(id).classList.toggle("active",decorTool===t);
+        document.getElementById("decorUndoBtn").disabled=!decorUndo.length;document.getElementById("decorRedoBtn").disabled=!decorRedo.length;
+      }
+      function decorPoint(e){const r=decorDraw.getBoundingClientRect();return {x:(e.clientX-r.left)*decorDraw.width/r.width,y:(e.clientY-r.top)*decorDraw.height/r.height}}
+      function decorStroke(p,q){
+        const c=decorDrawCtx;c.save();c.lineCap="round";c.lineJoin="round";c.lineWidth=decorBrush;
+        c.strokeStyle=decorColor;if(decorTool==="eraser")c.globalCompositeOperation="destination-out";
+        c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x+.01,q.y+.01);c.stroke();c.restore();
+      }
+      function decorFloodFill(x,y){
+        const w=decorDraw.width,h=decorDraw.height;x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||x>=w||y>=h)return false;
+        const im=decorSnapshot(),data=im.data,seed=y*w+x,base=data.slice(seed*4,seed*4+4);
+        const n=parseInt(decorColor.slice(1),16),rgba=[n>>16,(n>>8)&255,n&255,255];
+        const seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let read=0,write=1,edge=false;queue[0]=seed;seen[seed]=1;
+        const match=p=>{const i=p*4;return base[3]<12?data[i+3]<12:Math.abs(data[i+3]-base[3])<38&&Math.abs(data[i]-base[0])<42&&Math.abs(data[i+1]-base[1])<42&&Math.abs(data[i+2]-base[2])<42};
+        const add=p=>{if(!seen[p]&&match(p)){seen[p]=1;queue[write++]=p;}};
+        while(read<write){let p=queue[read++],px=p%w,py=(p/w)|0;if(px===0||px===w-1||py===0||py===h-1)edge=true;if(px>0)add(p-1);if(px<w-1)add(p+1);if(py>0)add(p-w);if(py<h-1)add(p+w);}
+        if(base[3]<12&&edge)return false;
+        for(let i=0;i<write;i++)data.set(rgba,queue[i]*4);decorDrawCtx.putImageData(im,0,0);return true;
+      }
+      function initDecorStudio(){
+        const palette=document.getElementById("decorPalette");for(const color of PALETTE){
+          const b=document.createElement("button");b.type="button";b.className="color-swatch";b.style.background=color;b.setAttribute("aria-label","สี "+color);
+          b.addEventListener("click",()=>{decorColor=color;document.getElementById("decorColor").value=color;decorTool="brush";syncDecorTools();});palette.appendChild(b);
+        }
+        document.getElementById("decorColor").value=decorColor;syncDecorTools();
+      }
+      document.getElementById("openDecorStudioBtn").addEventListener("click",()=>{
+        decorStudio.classList.add("open");document.getElementById("decorDrawStatus").textContent="";syncDecorTools();
+      });
+      document.getElementById("closeDecorStudioBtn").addEventListener("click",()=>decorStudio.classList.remove("open"));
+      for(const [id,t] of [["decorBrushBtn","brush"],["decorFillBtn","fill"],["decorEraserBtn","eraser"]])document.getElementById(id).addEventListener("click",()=>{decorTool=t;syncDecorTools();});
+      document.getElementById("decorColor").addEventListener("input",e=>{decorColor=e.target.value;decorTool="brush";syncDecorTools();});
+      document.getElementById("decorBrushSize").addEventListener("input",e=>{decorBrush=Number(e.target.value)||12;document.getElementById("decorBrushSizeValue").textContent=decorBrush+"px";});
+      document.getElementById("decorUndoBtn").addEventListener("click",()=>{if(!decorUndo.length)return;decorRedo.push(decorSnapshot());decorDrawCtx.putImageData(decorUndo.pop(),0,0);syncDecorTools();});
+      document.getElementById("decorRedoBtn").addEventListener("click",()=>{if(!decorRedo.length)return;decorUndo.push(decorSnapshot());decorDrawCtx.putImageData(decorRedo.pop(),0,0);syncDecorTools();});
+      document.getElementById("decorClearBtn").addEventListener("click",()=>{pushDecorUndo();decorDrawCtx.clearRect(0,0,decorDraw.width,decorDraw.height);});
+      document.getElementById("decorStampBtn").addEventListener("click",()=>{
+        pushDecorUndo();const chosen=document.getElementById("decorStampSelect").value||"plant",im=decorAsset(chosen);
+        const h=decorDraw.height*.86,w=h*im.width/im.height;decorDrawCtx.drawImage(im,(decorDraw.width-w)/2,(decorDraw.height-h)/2,w,h);
+      });
+      decorDraw.addEventListener("pointerdown",e=>{
+        if(decorGesture||e.button>0)return;e.preventDefault();pushDecorUndo();const p=decorPoint(e);
+        if(decorTool==="fill"){if(!decorFloodFill(p.x,p.y))document.getElementById("decorDrawStatus").textContent="เทสีได้เฉพาะพื้นที่ปิด เพื่อเก็บพื้นหลังโปร่งใส";else document.getElementById("decorDrawStatus").textContent="";return;}
+        decorGesture={id:e.pointerId,last:p};decorDraw.setPointerCapture(e.pointerId);decorStroke(p,p);
+      });
+      decorDraw.addEventListener("pointermove",e=>{if(!decorGesture||decorGesture.id!==e.pointerId)return;const p=decorPoint(e);decorStroke(decorGesture.last,p);decorGesture.last=p;});
+      for(const type of ["pointerup","pointercancel","lostpointercapture"])decorDraw.addEventListener(type,e=>{if(decorGesture?.id===e.pointerId)decorGesture=null;});
+      document.getElementById("saveDecorDrawingBtn").addEventListener("click",()=>{
+        const status=document.getElementById("decorDrawStatus"),name=document.getElementById("decorNameInput");
+        if(state.customDecors.length>=MAX_CUSTOM_DECORS){status.textContent="คลังของแต่งที่วาดเองเต็มแล้ว ("+MAX_CUSTOM_DECORS+" แบบ)";return;}
+        const bounds=getBounds(decorDraw);if(!bounds){status.textContent="กรุณาวาดของแต่งก่อนบันทึก";return;}
+        const tmp=document.createElement("canvas");tmp.width=bounds.w+4;tmp.height=bounds.h+4;
+        tmp.getContext("2d").drawImage(decorDraw,bounds.x,bounds.y,bounds.w,bounds.h,2,2,bounds.w,bounds.h);
+        const t={id:"c_"+Math.random().toString(36).slice(2,10),name:name.value.trim()||"ของแต่ง "+(state.customDecors.length+1),dataUrl:tmp.toDataURL("image/png"),width:tmp.width,height:tmp.height};
+        state.customDecors.push(t);
+        if(!saveState()){state.customDecors.pop();status.textContent="พื้นที่บันทึกไม่พอ ลองลดจำนวนของแต่งหรือวาดขนาดเล็กลง";return;}
+        decorStudio.classList.remove("open");name.value="";decorDrawCtx.clearRect(0,0,decorDraw.width,decorDraw.height);decorUndo=[];decorRedo=[];
+        buildDecorCatalog();showDecorTab("catalog");armDecor({kind:"custom",name:t.name,templateId:t.id,key:t.id});
+      });
+      for(const t of DECOR_PRESETS){const op=document.createElement("option");op.value=t.kind;op.textContent=t.name;document.getElementById("decorStampSelect").appendChild(op);}
+
+      // Fish manager: safe per-fish actions and stable IDs.
+      const fishManagerModal=document.getElementById("fishManagerModal");
+      const listEl=document.getElementById("fishManagerList");
+      const managerStatus=document.getElementById("managerStatus");
+      function thumbFor(f,cv){
+        const c=cv.getContext("2d");
+        function draw(){c.clearRect(0,0,cv.width,cv.height);c.save();c.translate(cv.width/2,cv.height/2);if(f.spriteDataUrl)drawCustomImage(c,f.imgCache,25);else drawPresetFish(c,f,27);c.restore();}
+        if(f.spriteDataUrl && (!f.imgCache||!f.imgCache.complete)){
+          if(!f.imgCache){f.imgCache=new Image();f.imgCache.src=f.spriteDataUrl;}
+          f.imgCache.addEventListener("load",draw,{once:true});
+        }else draw();
+      }
+      function renderFishManager(){
+        document.getElementById("managerCount").textContent=state.fish.length+" / "+MAX_FISH+" ตัว";
+        listEl.replaceChildren();
+        if(!state.fish.length){const empty=document.createElement("p");empty.className="hint";empty.textContent="ยังไม่มีปลาในตู้ กดวาดปลาใหม่เพื่อเพิ่มปลา";listEl.appendChild(empty);return;}
+        for(const f of state.fish){
+          const row=document.createElement("div");row.className="fish-row";row.dataset.fishId=f.id;
+          const cv=document.createElement("canvas");cv.width=160;cv.height=100;cv.className="fish-thumb";thumbFor(f,cv);
+          const info=document.createElement("div");info.className="fish-info";
+          const name=document.createElement("input");name.type="text";name.value=f.name;name.maxLength=18;name.setAttribute("aria-label","ชื่อปลา "+f.name);
+          const meta=document.createElement("span");meta.className="hint";meta.textContent=(f.sex==="male"?"♂ ตัวผู้":"♀ ตัวเมีย")+" · "+HEAD_PARTS[f.headIdx].name+" · โต "+Math.round(f.growth*100)+"% · อิ่ม "+Math.round(100-f.hunger)+"%";
+          const meterLabel=document.createElement("div");meterLabel.className="meter-label";
+          const fullnessText=document.createElement("span");fullnessText.textContent="อิ่ม "+Math.ceil(satiety(f))+"% · หิว "+Math.floor(f.hunger)+"%";
+          const digestionText=document.createElement("span");digestionText.textContent=digestionAmount(f)>0?"กำลังย่อย "+f.digestionQueue.length+" มื้อ":"ย่อยหมดแล้ว";
+          meterLabel.append(fullnessText,digestionText);
+          const meter=document.createElement("div");meter.className="meter-track";const meterFill=document.createElement("div");meterFill.className="meter-fill";meterFill.style.width=satiety(f)+"%";meterFill.style.background=satiety(f)>80?"#39ce99":satiety(f)>40?"#f6bd54":"#fb7185";meter.appendChild(meterFill);
+          const foodLabel=document.createElement("span");foodLabel.className="hint";foodLabel.textContent="อาหารที่กินได้";
+          const foodBox=document.createElement("div");foodBox.className="food-choices";
+          const foodInputs=makeFoodChoices(foodBox,f.foodPreferences,"fish-"+f.id);
+          const speedRow=document.createElement("label");speedRow.className="fish-speed-row";
+          const speedLabel=document.createElement("span");speedLabel.className="hint";speedLabel.textContent="ความเร็วในการว่าย";
+          const speedSelect=document.createElement("select");speedSelect.className="mini-select";
+          speedSelect.setAttribute("aria-label","ความเร็วของปลา "+f.name);
+          for(const speed of SWIM_SPEEDS){
+            const op=document.createElement("option");op.value=String(speed.level);
+            op.textContent=speed.level+" — "+speed.label;
+            speedSelect.appendChild(op);
+          }
+          speedSelect.value=String(normalizeSwimSpeed(f.swimSpeed));
+          speedRow.append(speedLabel,speedSelect);
+          info.append(name,meta,foodLabel,foodBox,speedRow,meterLabel,meter);
+          const actions=document.createElement("div");actions.className="fish-actions";
+          const rename=document.createElement("button");rename.className="btn";rename.textContent="บันทึก";
+          const commit=()=>{
+            const val=name.value.trim(),selected=readFoodChoices(foodInputs);
+            if(!val){managerStatus.textContent="กรุณาระบุชื่อปลา";name.focus();return;}
+            if(!selected.length){managerStatus.textContent="กรุณาเลือกอาหารอย่างน้อย 1 ประเภทสำหรับ "+f.name;foodInputs[0].focus();return;}
+            f.name=val;name.value=val;f.foodPreferences=[...selected];f.swimSpeed=normalizeSwimSpeed(speedSelect.value);
+            managerStatus.textContent=saveState()?"บันทึกชื่อ อาหาร และความเร็วเรียบร้อย: "+val:"แก้ไขแล้ว แต่บันทึกไม่สำเร็จ";
+          };
+          rename.addEventListener("click",commit);name.addEventListener("keydown",e=>{if(e.key==="Enter")commit();});
+          const remove=document.createElement("button");remove.className="btn delete-fish";remove.textContent="ลบปลา";
+          remove.addEventListener("click",()=>{if(!confirm("ลบปลา “"+f.name+"” ออกจากตู้หรือไม่?"))return;state.fish=state.fish.filter(item=>item.id!==f.id);const ok=saveState();renderFishManager();updateTopHudBadges();managerStatus.textContent=ok?"ลบปลาเรียบร้อย: "+f.name:"ลบปลาแล้ว แต่บันทึกไม่สำเร็จ";});
+          actions.append(rename,remove);row.append(cv,info,actions);listEl.appendChild(row);
+        }
+      }
+      function openFishManager(){if(state.decorMode)setDecorMode(false);managerStatus.textContent="";renderFishManager();fishManagerModal.classList.add("open");}
+      document.getElementById("manageFishBtn").addEventListener("click",openFishManager);
+      document.getElementById("fishCountBadge").addEventListener("click",openFishManager);
+      document.getElementById("closeManagerBtn").addEventListener("click",()=>fishManagerModal.classList.remove("open"));
+      document.addEventListener("keydown",e=>{if(e.key==="Escape"){
+        if(decorStudio.classList.contains("open")){decorStudio.classList.remove("open");return;}
+        fishManagerModal.classList.remove("open");studioModal.classList.remove("open");
+        if(state.decorMode)setDecorMode(false);
+        if(state.liveMode)leaveLiveMode();
+      }});
+
+      // ==========================================
+      // 8. TOP & BOTTOM CONTROLS
+      // ==========================================
+      function updateTopHudBadges() {
+        document.getElementById("fishCountBadge").textContent = `🐠 ปลาในตู้: ${state.fish.length} / ${MAX_FISH}`;
+        const eff = getEffectiveLightTheme();
+        const labels = {
+          morning: "เช้าสดใส",
+          day: "กลางวัน",
+          sunset: "ยามเย็น",
+          night: "กลางคืน"
+        };
+        const modeTxt = state.lightMode === "auto" ? `ตามเวลาจริง (${labels[eff]})` : labels[eff];
+        document.getElementById("timeLightBadge").textContent = `🕒 แสง: ${modeTxt}`;
+      }
+
+      const growthSelect = document.getElementById("growthSpeedSelect");
+      growthSelect.addEventListener("change", () => {
+        state.growthSpeed = Math.max(1, Math.min(10, Number(growthSelect.value) || 10));
+        saveState();
+      });
+
+      const lightSelect = document.getElementById("lightModeSelect");
+      lightSelect.addEventListener("change", () => {
+        state.lightMode = lightSelect.value;
+        updateTopHudBadges();
+        saveState();
+      });
+
+      // Wake Lock
+      const wakeBtn = document.getElementById("wakeLockBtn");
+      wakeBtn.addEventListener("click", async () => {
+        try {
+          if ("wakeLock" in navigator && !state.wakeLock) {
+            state.wakeLock = await navigator.wakeLock.request("screen");
+            wakeBtn.classList.add("active");
+            state.wakeLock.addEventListener("release", () => {
+              state.wakeLock = null;
+              wakeBtn.classList.remove("active");
+            });
+          } else if (state.wakeLock) {
+            await state.wakeLock.release();
+            state.wakeLock = null;
+            wakeBtn.classList.remove("active");
+          }
+        } catch (_) {}
+      });
+
+      // Live Aquarium Mode: 10s idle fade, any pointer/keyboard/touch input reveals the exit.
+      const liveExit=document.getElementById("exitLiveBtn");
+      function registerLiveInput(now=performance.now()){
+        if(!state.liveMode)return;state.liveLastInput=now;liveExit.classList.remove("live-hidden");
+      }
+      function updateLiveControl(now){if(state.liveMode)liveExit.classList.toggle("live-hidden",now-state.liveLastInput>=10000);}
+      function leaveLiveMode(){state.liveMode=false;document.body.classList.remove("live-mode");liveExit.classList.remove("live-hidden");}
+      document.getElementById("liveModeBtn").addEventListener("click",()=>{
+        if(state.decorMode)setDecorMode(false);state.liveMode=true;document.body.classList.add("live-mode");registerLiveInput();
+      });
+      liveExit.addEventListener("click",leaveLiveMode);
+      ["pointermove","pointerdown","touchstart","keydown","wheel"].forEach(type=>document.addEventListener(type,()=>registerLiveInput(),{capture:true,passive:true}));
+      const eatFishBtn=document.getElementById("eatFishBtn");
+      function syncEatFriends(){eatFishBtn.classList.toggle("active",state.eatFriends);eatFishBtn.textContent="🐟 กินเพื่อนปลา: "+(state.eatFriends?"เปิด":"ปิด");eatFishBtn.setAttribute("aria-pressed",String(state.eatFriends));}
+      eatFishBtn.addEventListener("click",()=>{
+        if(!state.eatFriends&&!confirm("เปิดให้ปลาที่กินปลาจิ๋ว ล่าปลาเลี้ยงตัวอื่นที่เล็กกว่าตั้งแต่ 2 ระดับได้หรือไม่? ปลาที่ถูกกินจะหายจากตู้"))return;
+        state.eatFriends=!state.eatFriends;syncEatFriends();saveState();
+      });
+
+      // Food buttons
+      document.querySelectorAll("[data-food]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          unlockAudio();
+          state.foodType = btn.getAttribute("data-food");
+          document.querySelectorAll("[data-food]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          saveState();
+        });
+      });
+
+      document.getElementById("clearFoodBtn").addEventListener("click", () => {
+        state.foods = [];
+      });
+
+      document.getElementById("resetTankBtn").addEventListener("click", () => {
+        if (!confirm("รีเซ็ตตู้ปลา? ปลาและของแต่งเดิมทั้งหมดจะถูกลบ")) return;
+        localStorage.removeItem(STORAGE_KEY);
+        state.fish = createDefaultFish();
+        state.foods = [];
+        state.foodType = "floating";
+        state.eatFriends=false;syncEatFriends();state.pendingDecor=null;state.selectedDecorId=null;state.draggingDecorId=null;
+        document.querySelectorAll("[data-food]").forEach(b=>b.classList.toggle("active",b.getAttribute("data-food")===state.foodType));
+        state.decors = createDefaultDecors();
+        state.effects = [];
+        if(state.decorMode){decorPanel.classList.remove("placing");buildDecorCatalog();renderPlacedDecor();}
+        updateTopHudBadges();saveState();
+      });
+
+      // ==========================================
+      // 8.5 FULLSCREEN TOGGLE (WITH IFRAME / IOS FALLBACK)
+      // ==========================================
+      const fullscreenBtn = document.getElementById("fullscreenBtn");
+      const appContainer = document.getElementById("app");
+
+      function getFullscreenElement() {
+        return (
+          document.fullscreenElement ||
+          document.webkitFullscreenElement ||
+          document.mozFullScreenElement ||
+          document.msFullscreenElement ||
+          null
+        );
+      }
+
+      function syncFullscreenButton() {
+        if (!fullscreenBtn) return;
+        const isFs = !!getFullscreenElement() || document.body.classList.contains("pseudo-fullscreen");
+        fullscreenBtn.classList.toggle("active", isFs);
+        fullscreenBtn.textContent = isFs ? "🗗 ออกจากเต็มจอ" : "⛶ เต็มจอ";
+      }
+
+      async function toggleFullscreenMode() {
+        unlockAudio();
+        const currentFs = getFullscreenElement();
+        try {
+          if (currentFs) {
+            if (document.exitFullscreen) {
+              await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              await document.webkitExitFullscreen();
+            }
+            document.body.classList.remove("pseudo-fullscreen");
+            syncFullscreenButton();
+            return;
+          }
+
+          if (document.body.classList.contains("pseudo-fullscreen")) {
+            document.body.classList.remove("pseudo-fullscreen");
+            syncFullscreenButton();
+            return;
+          }
+
+          const el = appContainer || document.documentElement;
+          const reqFs =
+            el.requestFullscreen ||
+            el.webkitRequestFullscreen ||
+            el.mozRequestFullScreen ||
+            el.msRequestFullscreen;
+
+          if (reqFs) {
+            await reqFs.call(el);
+            syncFullscreenButton();
+          } else {
+            // Fallback for iPadOS Safari / restricted Google Sites iframe
+            document.body.classList.toggle("pseudo-fullscreen");
+            syncFullscreenButton();
+          }
+        } catch (_) {
+          // If native fullscreen is blocked inside Google Sites iframe, expand to fill viewport cleanly
+          document.body.classList.toggle("pseudo-fullscreen");
+          syncFullscreenButton();
+        }
+      }
+
+      if (fullscreenBtn) {
+        fullscreenBtn.addEventListener("click", toggleFullscreenMode);
+      }
+      ["fullscreenchange", "webkitfullscreenchange", "mozfullscreenchange", "MSFullscreenChange"].forEach(
+        (evtName) => document.addEventListener(evtName, syncFullscreenButton)
+      );
+
+      // ==========================================
+      // 9. BOOTSTRAP
+      // ==========================================
+      initPalette();
+      loadState();
+      initDecorStudio();syncEatFriends();
+      growthSelect.value = String(state.growthSpeed);
+      syncPartLabels();
+      lightSelect.value = state.lightMode;
+      document.querySelectorAll("[data-food]").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-food") === state.foodType);
+      });
+      updateTopHudBadges();
+      requestAnimationFrame(frameLoop);
+    })();
+  </script>
+</body>
+</html>
